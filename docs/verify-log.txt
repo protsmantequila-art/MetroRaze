@@ -1,11 +1,15 @@
 MetroRaze verify_project
  root: /workspace/metro-raze-ios
-  Swift files: 16
+  Swift files: 30
   Metal files: 4
   SharedTypes structs: FrameUniforms, MaterialGPU, PointLightGPU, EntityInstanceGPU, ParticleGPU, EmitterGPU, ParticleSimUniforms, BloomUniforms, CompositeUniforms, EntityVertex
   AppIcon sha256=00896a08a80fd481cbb2d0cfadb7e761f4ae7f163315ab9f5fd2bcf5ef7ddee4
   AppIcon matches metro-raze-art
-  running swiftc -typecheck on 16 files…
+  fp-weapons.json: 5 first-person weapons
+  HUD layout OK: 5 devices x 8 states, zero overlap, min gap 12.7 pt (>= 12)
+  Info.plist version 3.0.0 (3)
+  metal_lint (Metal 3.0 rules) OK
+  running swiftc -typecheck on 30 files…
   swiftc typecheck OK
 
 OK — 0 warning(s)

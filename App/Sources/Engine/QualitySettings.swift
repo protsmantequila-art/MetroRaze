@@ -6,9 +6,13 @@ enum GraphicsQuality: Int, CaseIterable {
 
     var title: String { self == .high ? "HIGH" : "MED" }
     var internalScale: Float { self == .high ? 0.75 : 0.55 }
+    /// Primary-ray DDA budget. v3: the 16^3 macro level keeps the 10 cm field at 60-120 steps typical.
     var maxSteps: UInt32 { self == .high ? 512 : 320 }
     var reflectionSteps: UInt32 { self == .high ? 96 : 0 }
     var waterReflectSteps: UInt32 { self == .high ? 64 : 24 }
+    /// GL-1: real transmission ray through pane glass (HIGH only); MED shows tinted Fresnel glass.
+    var transmissionSteps: UInt32 { self == .high ? 128 : 0 }
+    var enableTransmission: Bool { self == .high }
     var shadowSamples: UInt32 { self == .high ? 96 : 48 }
     var shadowMaxDist: Float { self == .high ? 320 : 200 }
     var aoStrength: Float { self == .high ? 0.65 : 0.45 }
@@ -27,7 +31,7 @@ enum GraphicsQuality: Int, CaseIterable {
 struct CapabilityReport {
     var supportsRaytracing: Bool = false
     var supportsMetalFX: Bool = false
-    /// Always false in v2.0: reflections are DDA voxel marches, not hardware ray tracing.
+    /// Always false: reflections / transmission are DDA voxel marches, not hardware ray tracing.
     var usingHardwareRT: Bool = false
     var usingMetalFX: Bool = false
 }

@@ -44,11 +44,14 @@ final class GameViewController: UIViewController {
         ])
 
         let art = ArtCatalog.loadBundled()
-        let world = VoxelWorld(art: art)
-        CityGenerator(world: world).generate()
+        // v3.0: default launch = 8F test tower on the 10 cm demolition field. A tier (384 x 320 x 384) on
+        // >= 8 GB devices / M-series iPads, B tier (256 x 320 x 256) otherwise.
+        let highTier = VoxelGridSpec.useHighTier(physicalMemory: ProcessInfo.processInfo.physicalMemory,
+                                                 isMSeries: device.name.contains("Apple M"))
+        let sim = SimCore(art: art, highTier: highTier, scene: .demolition, content: .sandbox)
         let audio = AudioEngine()
-        game = GameSession(world: world, art: art, audio: audio)
-        renderer = Renderer(device: device, view: metalView, world: world, art: art)
+        game = GameSession(sim: sim, art: art, audio: audio)
+        renderer = Renderer(device: device, view: metalView, world: sim.world, art: art)
         game.attach(renderer: renderer)
         hud = HUDController(view: hudView, session: game)
         metalView.delegate = renderer

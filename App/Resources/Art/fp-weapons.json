@@ -1,0 +1,1773 @@
+{
+ "schema": "metroraze.fp-weapons/1",
+ "units": "metres, degrees; offsets are in the weapon's local space relative to viewmodelAnchor; part size = full extents (w,h,d); render each part as one instanced box (OBB), no textures",
+ "weapons": [
+  {
+   "id": "sledgehammer",
+   "name": "大锤 Sledgehammer",
+   "viewmodelAnchor": {
+    "positionM": [
+     0.3,
+     -0.32,
+     0.55
+    ],
+    "eulerDeg": [
+     12,
+     -10,
+     8
+    ],
+    "note": "relative to camera: +x right, +y up, +z forward; hands not modelled"
+   },
+   "parts": [
+    {
+     "name": "handle",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.045,
+      0.82,
+      0.045
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#8B6239",
+     "roughness": 0.65,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "grip_wrap",
+     "offset": [
+      0,
+      -0.27,
+      0
+     ],
+     "size": [
+      0.056,
+      0.24,
+      0.056
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1A1C20",
+     "roughness": 0.9,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "pommel",
+     "offset": [
+      0,
+      -0.42,
+      0
+     ],
+     "size": [
+      0.07,
+      0.03,
+      0.07
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#5B6670",
+     "roughness": 0.5,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "head_body",
+     "offset": [
+      0,
+      0.42,
+      0
+     ],
+     "size": [
+      0.26,
+      0.11,
+      0.11
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#4A5057",
+     "roughness": 0.55,
+     "metalness": 0.9,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "face_left",
+     "offset": [
+      -0.145,
+      0.42,
+      0
+     ],
+     "size": [
+      0.03,
+      0.12,
+      0.12
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#8E959E",
+     "roughness": 0.35,
+     "metalness": 0.95,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "face_right",
+     "offset": [
+      0.145,
+      0.42,
+      0
+     ],
+     "size": [
+      0.03,
+      0.12,
+      0.12
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#8E959E",
+     "roughness": 0.35,
+     "metalness": 0.95,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "eye_collar",
+     "offset": [
+      0,
+      0.42,
+      0
+     ],
+     "size": [
+      0.075,
+      0.135,
+      0.075
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.5,
+     "metalness": 0.9,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "hazard_band",
+     "offset": [
+      0,
+      0.372,
+      0
+     ],
+     "size": [
+      0.262,
+      0.022,
+      0.112
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#FFB000",
+     "roughness": 0.6,
+     "metalness": 0.2,
+     "emissive": "#FFB000",
+     "emissiveIntensity": 0.25
+    }
+   ],
+   "animations": {
+    "idle": {
+     "durationSec": 3.2,
+     "breathHz": 0.3,
+     "breathAmpM": 0.004,
+     "swayHz": 0.17,
+     "swayAmpDeg": 1.2
+    },
+    "swingOrFire": {
+     "durationSec": 0.6,
+     "cooldownSec": 0.6,
+     "easing": "easeInOutCubic",
+     "impactAtT": 0.55,
+     "keyframes": [
+      {
+       "t": 0.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.25,
+       "offsetM": [
+        0.1,
+        0.18,
+        -0.12
+       ],
+       "rotationDeg": [
+        -55,
+        10,
+        18
+       ]
+      },
+      {
+       "t": 0.55,
+       "offsetM": [
+        -0.12,
+        -0.1,
+        0.35
+       ],
+       "rotationDeg": [
+        62,
+        -6,
+        -14
+       ]
+      },
+      {
+       "t": 0.75,
+       "offsetM": [
+        -0.1,
+        -0.06,
+        0.3
+       ],
+       "rotationDeg": [
+        48,
+        -4,
+        -10
+       ]
+      },
+      {
+       "t": 1.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "recoil": {
+     "kickBackM": 0.05,
+     "pitchDeg": 3.5,
+     "returnDamping": 0.82,
+     "returnDurationSec": 0.25,
+     "onVoxelHitCameraShakeM": 0.02
+    },
+    "special": {
+     "heavyHitChargeSec": 0.0,
+     "note": "no charge; damage = fixed per swing, voxel radius 0.5 m",
+     "impactSparkHex": "#FFD84A",
+     "impactDustBurst": 14
+    }
+   }
+  },
+  {
+   "id": "c4_detonator_charge",
+   "name": "C4 起爆器 + 装药 C4 Detonator & Charge",
+   "viewmodelAnchor": {
+    "positionM": [
+     0.24,
+     -0.22,
+     0.42
+    ],
+    "eulerDeg": [
+     8,
+     -6,
+     0
+    ],
+    "note": "primary = right hand holds the C4 charge"
+   },
+   "viewmodelAnchorLeft": {
+    "positionM": [
+     -0.22,
+     -0.26,
+     0.4
+    ],
+    "eulerDeg": [
+     10,
+     14,
+     0
+    ],
+    "note": "left hand holds the detonator; shown whenever >=1 charge is placed"
+   },
+   "parts": [
+    {
+     "name": "charge_block",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.19,
+      0.05,
+      0.09
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#C9C3A8",
+     "roughness": 0.8,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "primary"
+    },
+    {
+     "name": "charge_strap_a",
+     "offset": [
+      -0.05,
+      0.0,
+      0
+     ],
+     "size": [
+      0.02,
+      0.054,
+      0.094
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.7,
+     "metalness": 0.1,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "primary"
+    },
+    {
+     "name": "charge_strap_b",
+     "offset": [
+      0.05,
+      0.0,
+      0
+     ],
+     "size": [
+      0.02,
+      0.054,
+      0.094
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.7,
+     "metalness": 0.1,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "primary"
+    },
+    {
+     "name": "charge_cap",
+     "offset": [
+      0.1,
+      0.03,
+      0
+     ],
+     "size": [
+      0.03,
+      0.03,
+      0.03
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#B87333",
+     "roughness": 0.4,
+     "metalness": 0.9,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "primary"
+    },
+    {
+     "name": "charge_led",
+     "offset": [
+      -0.08,
+      0.03,
+      0.03
+     ],
+     "size": [
+      0.014,
+      0.014,
+      0.014
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#E5352B",
+     "roughness": 0.3,
+     "metalness": 0.0,
+     "emissive": "#FF3B2F",
+     "emissiveIntensity": 2.0,
+     "anchor": "primary"
+    },
+    {
+     "name": "det_body",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.075,
+      0.17,
+      0.04
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.55,
+     "metalness": 0.5,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "left"
+    },
+    {
+     "name": "det_button_housing",
+     "offset": [
+      0,
+      0.07,
+      0.0
+     ],
+     "size": [
+      0.05,
+      0.03,
+      0.05
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#5B6670",
+     "roughness": 0.5,
+     "metalness": 0.7,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "left"
+    },
+    {
+     "name": "det_button",
+     "offset": [
+      0,
+      0.095,
+      0.0
+     ],
+     "size": [
+      0.038,
+      0.02,
+      0.038
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#E5352B",
+     "roughness": 0.35,
+     "metalness": 0.0,
+     "emissive": "#FF3B2F",
+     "emissiveIntensity": 1.2,
+     "anchor": "left"
+    },
+    {
+     "name": "det_screen",
+     "offset": [
+      0,
+      0.0,
+      0.022
+     ],
+     "size": [
+      0.05,
+      0.04,
+      0.004
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#0F1419",
+     "roughness": 0.2,
+     "metalness": 0.0,
+     "emissive": "#3DF2B0",
+     "emissiveIntensity": 1.0,
+     "anchor": "left"
+    },
+    {
+     "name": "det_antenna",
+     "offset": [
+      0.03,
+      0.13,
+      -0.01
+     ],
+     "size": [
+      0.008,
+      0.12,
+      0.008
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      -8
+     ],
+     "hex": "#14161A",
+     "roughness": 0.5,
+     "metalness": 0.4,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0,
+     "anchor": "left"
+    }
+   ],
+   "animations": {
+    "idle": {
+     "durationSec": 2.8,
+     "breathHz": 0.35,
+     "breathAmpM": 0.003,
+     "swayHz": 0.2,
+     "swayAmpDeg": 1.0
+    },
+    "swingOrFire": {
+     "durationSec": 0.55,
+     "cooldownSec": 0.4,
+     "easing": "easeOutQuad",
+     "action": "place charge (right hand)",
+     "keyframes": [
+      {
+       "t": 0.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.35,
+       "offsetM": [
+        0.02,
+        -0.05,
+        0.22
+       ],
+       "rotationDeg": [
+        -18,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "offsetM": [
+        0.02,
+        -0.06,
+        0.28
+       ],
+       "rotationDeg": [
+        -24,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 1.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "recoil": {
+     "kickBackM": 0.0,
+     "pitchDeg": 0.8,
+     "returnDamping": 0.9,
+     "returnDurationSec": 0.2
+    },
+    "special": {
+     "detonatePress": {
+      "pressSec": 0.12,
+      "durationSec": 0.45,
+      "buttonTravelM": 0.012,
+      "thumbKeyframes": [
+       {
+        "t": 0.0,
+        "offsetM": [
+         0,
+         0,
+         0
+        ],
+        "rotationDeg": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "t": 0.27,
+        "offsetM": [
+         0,
+         -0.012,
+         0
+        ],
+        "rotationDeg": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "t": 1.0,
+        "offsetM": [
+         0,
+         0,
+         0
+        ],
+        "rotationDeg": [
+         0,
+         0,
+         0
+        ]
+       }
+      ],
+      "cameraShakeM": 0.03
+     },
+     "armedLed": {
+      "blinkHz": 2.0,
+      "blinkHzWhenCountdown": 8.0,
+      "emissiveIntensityOnOff": [
+       2.0,
+       0.2
+      ]
+     },
+     "detonatorRaise": {
+      "durationSec": 0.3,
+      "fromOffsetM": [
+       0,
+       -0.2,
+       0.0
+      ]
+     },
+     "placedCountBadge": "mirrors HUD detonate badge"
+    }
+   }
+  },
+  {
+   "id": "rpg_launcher",
+   "name": "RPG 火箭筒 RPG Launcher",
+   "viewmodelAnchor": {
+    "positionM": [
+     0.18,
+     -0.2,
+     0.6
+    ],
+    "eulerDeg": [
+     2,
+     -3,
+     0
+    ],
+    "note": "tube rests on right shoulder; muzzle forward"
+   },
+   "parts": [
+    {
+     "name": "tube",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.09,
+      0.09,
+      0.86
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#5A6340",
+     "roughness": 0.7,
+     "metalness": 0.4,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "rear_venturi",
+     "offset": [
+      0,
+      0,
+      -0.5
+     ],
+     "size": [
+      0.12,
+      0.12,
+      0.14
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.5,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "warhead",
+     "offset": [
+      0,
+      0,
+      0.55
+     ],
+     "size": [
+      0.12,
+      0.12,
+      0.22
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#4A5057",
+     "roughness": 0.5,
+     "metalness": 0.7,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "warhead_nose",
+     "offset": [
+      0,
+      0,
+      0.7
+     ],
+     "size": [
+      0.05,
+      0.05,
+      0.1
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#5B6670",
+     "roughness": 0.4,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "warning_band",
+     "offset": [
+      0,
+      0,
+      0.43
+     ],
+     "size": [
+      0.125,
+      0.125,
+      0.03
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#E5352B",
+     "roughness": 0.6,
+     "metalness": 0.1,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "grip",
+     "offset": [
+      0,
+      -0.09,
+      -0.08
+     ],
+     "size": [
+      0.04,
+      0.11,
+      0.05
+     ],
+     "rotationDeg": [
+      12,
+      0,
+      0
+     ],
+     "hex": "#1A1C20",
+     "roughness": 0.9,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "foregrip",
+     "offset": [
+      0,
+      -0.08,
+      0.18
+     ],
+     "size": [
+      0.04,
+      0.09,
+      0.04
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1A1C20",
+     "roughness": 0.9,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "sight_rail",
+     "offset": [
+      0,
+      0.07,
+      0.0
+     ],
+     "size": [
+      0.03,
+      0.025,
+      0.3
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.5,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "sight_lens",
+     "offset": [
+      0,
+      0.095,
+      0.1
+     ],
+     "size": [
+      0.03,
+      0.03,
+      0.012
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#3DF2B0",
+     "roughness": 0.2,
+     "metalness": 0.0,
+     "emissive": "#3DF2B0",
+     "emissiveIntensity": 0.8
+    },
+    {
+     "name": "backblast_glow",
+     "offset": [
+      0,
+      0,
+      -0.58
+     ],
+     "size": [
+      0.1,
+      0.1,
+      0.01
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#FF6A1A",
+     "roughness": 0.5,
+     "metalness": 0.0,
+     "emissive": "#FF6A1A",
+     "emissiveIntensity": 0.0
+    }
+   ],
+   "animations": {
+    "idle": {
+     "durationSec": 3.0,
+     "breathHz": 0.32,
+     "breathAmpM": 0.005,
+     "swayHz": 0.18,
+     "swayAmpDeg": 1.4
+    },
+    "swingOrFire": {
+     "durationSec": 0.35,
+     "cooldownSec": 2.5,
+     "easing": "easeOutExpo",
+     "keyframes": [
+      {
+       "t": 0.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.12,
+       "offsetM": [
+        0,
+        0.01,
+        -0.14
+       ],
+       "rotationDeg": [
+        -7,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "offsetM": [
+        0,
+        0.0,
+        -0.06
+       ],
+       "rotationDeg": [
+        -3,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 1.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "recoil": {
+     "kickBackM": 0.14,
+     "pitchDeg": 7.0,
+     "returnDamping": 0.7,
+     "returnDurationSec": 0.55,
+     "cameraShakeM": 0.06
+    },
+    "special": {
+     "backblast": {
+      "durationSec": 0.25,
+      "emissiveIntensityPeak": 6.0,
+      "coneLengthM": 2.5
+     },
+     "reload": {
+      "reloadSec": 2.5,
+      "steps": [
+       "tube down 0.4 s",
+       "warhead slides in 1.2 s (offset z +0.55 from -0.3)",
+       "tube up 0.9 s"
+      ]
+     },
+     "rocket": {
+      "speedMps": 70,
+      "blastRadiusM": 3.2
+     }
+    }
+   }
+  },
+  {
+   "id": "demolition_laser",
+   "name": "拆迁激光器 Demolition Laser",
+   "viewmodelAnchor": {
+    "positionM": [
+     0.22,
+     -0.24,
+     0.5
+    ],
+    "eulerDeg": [
+     3,
+     -5,
+     0
+    ],
+    "note": "two-handed industrial cutter"
+   },
+   "parts": [
+    {
+     "name": "body",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.11,
+      0.13,
+      0.44
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#3A424D",
+     "roughness": 0.45,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "barrel_shroud",
+     "offset": [
+      0,
+      0.01,
+      0.34
+     ],
+     "size": [
+      0.08,
+      0.08,
+      0.26
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.4,
+     "metalness": 0.85,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "focus_lens",
+     "offset": [
+      0,
+      0.01,
+      0.48
+     ],
+     "size": [
+      0.06,
+      0.06,
+      0.02
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#FF6A1A",
+     "roughness": 0.1,
+     "metalness": 0.0,
+     "emissive": "#FF6A1A",
+     "emissiveIntensity": 1.0
+    },
+    {
+     "name": "heatsink",
+     "offset": [
+      0,
+      0.085,
+      0.06
+     ],
+     "size": [
+      0.09,
+      0.04,
+      0.22
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#A7B0B5",
+     "roughness": 0.5,
+     "metalness": 0.6,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "battery_pack",
+     "offset": [
+      0,
+      -0.02,
+      -0.3
+     ],
+     "size": [
+      0.09,
+      0.11,
+      0.14
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1F2A2E",
+     "roughness": 0.5,
+     "metalness": 0.4,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "battery_gauge",
+     "offset": [
+      0,
+      -0.02,
+      -0.375
+     ],
+     "size": [
+      0.05,
+      0.07,
+      0.01
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1FD9A0",
+     "roughness": 0.3,
+     "metalness": 0.0,
+     "emissive": "#1FD9A0",
+     "emissiveIntensity": 1.4
+    },
+    {
+     "name": "grip",
+     "offset": [
+      0,
+      -0.12,
+      -0.05
+     ],
+     "size": [
+      0.045,
+      0.12,
+      0.05
+     ],
+     "rotationDeg": [
+      10,
+      0,
+      0
+     ],
+     "hex": "#1A1C20",
+     "roughness": 0.9,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "front_handle",
+     "offset": [
+      0,
+      -0.1,
+      0.2
+     ],
+     "size": [
+      0.04,
+      0.09,
+      0.04
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1A1C20",
+     "roughness": 0.9,
+     "metalness": 0.0,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "hazard_stripe",
+     "offset": [
+      0,
+      0.066,
+      0.2
+     ],
+     "size": [
+      0.112,
+      0.012,
+      0.1
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#FFB000",
+     "roughness": 0.6,
+     "metalness": 0.1,
+     "emissive": "#FFB000",
+     "emissiveIntensity": 0.2
+    },
+    {
+     "name": "charge_coil",
+     "offset": [
+      0,
+      0.0,
+      0.22
+     ],
+     "size": [
+      0.12,
+      0.1,
+      0.04
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#5B6670",
+     "roughness": 0.4,
+     "metalness": 0.9,
+     "emissive": "#FF6A1A",
+     "emissiveIntensity": 0.0
+    }
+   ],
+   "animations": {
+    "idle": {
+     "durationSec": 3.4,
+     "breathHz": 0.3,
+     "breathAmpM": 0.003,
+     "swayHz": 0.15,
+     "swayAmpDeg": 0.8,
+     "gaugePulseHz": 0.5
+    },
+    "swingOrFire": {
+     "durationSec": 0.3,
+     "cooldownSec": 1.5,
+     "easing": "linear",
+     "action": "beam while button held after charge",
+     "keyframes": [
+      {
+       "t": 0.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.2,
+       "offsetM": [
+        0,
+        0,
+        -0.02
+       ],
+       "rotationDeg": [
+        -0.5,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 1.0,
+       "offsetM": [
+        0,
+        0,
+        -0.01
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "recoil": {
+     "kickBackM": 0.012,
+     "pitchDeg": 0.6,
+     "returnDamping": 0.95,
+     "returnDurationSec": 0.12,
+     "jitterHz": 26,
+     "jitterAmpDeg": 0.25
+    },
+    "special": {
+     "charge": {
+      "chargeSec": 1.2,
+      "focusLensEmissive": [
+       0.2,
+       5.0
+      ],
+      "coilEmissive": [
+       0.0,
+       4.0
+      ],
+      "heatsinkShakeAmpM": 0.002,
+      "lensScale": [
+       1.0,
+       1.25
+      ],
+      "audioPitch": [
+       0.6,
+       1.6
+      ]
+     },
+     "beam": {
+      "hex": "#FF6A1A",
+      "coreHex": "#FFF6D6",
+      "widthM": 0.06,
+      "rangeM": 45,
+      "dpsHp": 90,
+      "maxContinuousSec": 4.0,
+      "overheatCooldownSec": 3.0
+     },
+     "overheat": {
+      "durationSec": 0.6,
+      "heatsinkEmissive": 3.0,
+      "ventSmokeHex": "#B8AFA2"
+     }
+    }
+   }
+  },
+  {
+   "id": "shaped_he_micronuke",
+   "name": "定向高爆装药 / 微核 Shaped HE Charge / Micro-Nuke",
+   "viewmodelAnchor": {
+    "positionM": [
+     0.05,
+     -0.26,
+     0.46
+    ],
+    "eulerDeg": [
+     10,
+     0,
+     0
+    ],
+    "note": "two-handed carry; mode shaped_he by default, micronuke when unlocked"
+   },
+   "modes": [
+    {
+     "id": "shaped_he",
+     "unitsCost": 4,
+     "blastRadiusM": 9.0,
+     "directional": true,
+     "coneHalfAngleDeg": 35
+    },
+    {
+     "id": "micronuke",
+     "unitsCost": 0,
+     "blastRadiusM": 60.0,
+     "requiresUnlock": "L3",
+     "coreEmissiveHex": "#3DF2B0"
+    }
+   ],
+   "parts": [
+    {
+     "name": "casing",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.26,
+      0.2,
+      0.3
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#4A5057",
+     "roughness": 0.55,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "casing_cross",
+     "offset": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.2,
+      0.26,
+      0.3
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#4A5057",
+     "roughness": 0.55,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "liner_cone",
+     "offset": [
+      0,
+      0,
+      0.19
+     ],
+     "size": [
+      0.16,
+      0.16,
+      0.08
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#B87333",
+     "roughness": 0.35,
+     "metalness": 0.95,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "front_ring",
+     "offset": [
+      0,
+      0,
+      0.235
+     ],
+     "size": [
+      0.19,
+      0.19,
+      0.015
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#2E3338",
+     "roughness": 0.5,
+     "metalness": 0.8,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "warning_stripe",
+     "offset": [
+      0,
+      0.131,
+      0.0
+     ],
+     "size": [
+      0.2,
+      0.012,
+      0.31
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#FFB000",
+     "roughness": 0.6,
+     "metalness": 0.1,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "carry_handle",
+     "offset": [
+      0,
+      0.17,
+      -0.02
+     ],
+     "size": [
+      0.16,
+      0.03,
+      0.04
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1A1C20",
+     "roughness": 0.8,
+     "metalness": 0.2,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "arming_panel",
+     "offset": [
+      0,
+      0.02,
+      -0.155
+     ],
+     "size": [
+      0.14,
+      0.1,
+      0.012
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#0F1419",
+     "roughness": 0.3,
+     "metalness": 0.4,
+     "emissive": "#000000",
+     "emissiveIntensity": 0.0
+    },
+    {
+     "name": "timer_display",
+     "offset": [
+      0,
+      0.045,
+      -0.162
+     ],
+     "size": [
+      0.11,
+      0.04,
+      0.004
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#FFB000",
+     "roughness": 0.2,
+     "metalness": 0.0,
+     "emissive": "#FFB000",
+     "emissiveIntensity": 2.0
+    },
+    {
+     "name": "arm_switch",
+     "offset": [
+      0.045,
+      -0.02,
+      -0.165
+     ],
+     "size": [
+      0.03,
+      0.03,
+      0.02
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#E5352B",
+     "roughness": 0.4,
+     "metalness": 0.3,
+     "emissive": "#FF3B2F",
+     "emissiveIntensity": 1.0
+    },
+    {
+     "name": "core_window",
+     "offset": [
+      -0.05,
+      -0.02,
+      -0.162
+     ],
+     "size": [
+      0.04,
+      0.04,
+      0.004
+     ],
+     "rotationDeg": [
+      0,
+      0,
+      0
+     ],
+     "hex": "#1FD9A0",
+     "roughness": 0.2,
+     "metalness": 0.0,
+     "emissive": "#3DF2B0",
+     "emissiveIntensity": 0.5
+    }
+   ],
+   "animations": {
+    "idle": {
+     "durationSec": 3.0,
+     "breathHz": 0.28,
+     "breathAmpM": 0.006,
+     "swayHz": 0.16,
+     "swayAmpDeg": 1.5,
+     "timerBlinkHz": 1.0
+    },
+    "swingOrFire": {
+     "durationSec": 0.9,
+     "cooldownSec": 1.0,
+     "easing": "easeInOutQuad",
+     "action": "plant on surface",
+     "keyframes": [
+      {
+       "t": 0.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "offsetM": [
+        0,
+        -0.05,
+        0.3
+       ],
+       "rotationDeg": [
+        -15,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.7,
+       "offsetM": [
+        0,
+        -0.06,
+        0.38
+       ],
+       "rotationDeg": [
+        -20,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 1.0,
+       "offsetM": [
+        0,
+        0,
+        0
+       ],
+       "rotationDeg": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "recoil": {
+     "kickBackM": 0.02,
+     "pitchDeg": 1.0,
+     "returnDamping": 0.88,
+     "returnDurationSec": 0.3
+    },
+    "special": {
+     "armSequence": {
+      "armSec": 0.8,
+      "switchTravelDeg": 90,
+      "countdownSec": 3.0,
+      "timerEmissive": [
+       2.0,
+       6.0
+      ],
+      "beepHzStartEnd": [
+       1.0,
+       8.0
+      ]
+     },
+     "microNukeGlow": {
+      "coreEmissiveIntensity": [
+       0.5,
+       4.0
+      ],
+      "pulseHz": 1.2
+     }
+    }
+   }
+  }
+ ]
+}

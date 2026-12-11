@@ -82,8 +82,8 @@ def check_yaml() -> None:
             err("workflow missing build job")
         else:
             runs = jobs["build"].get("runs-on")
-            if runs not in ("macos-15", "macos-15-intel"):
-                err(f"runs-on should be macos-15 or macos-15-intel, got {runs}")
+            if runs != "macos-15-intel":
+                err(f"runs-on must be macos-15-intel, got {runs}")
         perms = w.get("permissions") or {}
         if perms.get("contents") != "write":
             warn("workflow permissions.contents != write")
@@ -95,7 +95,8 @@ def check_shared_types() -> None:
         err("missing SharedTypes.h")
         return
     text = h.read_text()
-    for token in ("FrameUniforms", "MaterialGPU", "ParticleGPU", "EntityInstanceGPU", "MR_WORLD_X"):
+    for token in ("FrameUniforms", "MaterialGPU", "ParticleGPU", "EntityInstanceGPU", "MR_CITY_X", "MR_DEMO_X",
+                  "MR_MACRO", "gridDims", "viewmodelStart", "ParticleSimUniforms"):
         if token not in text:
             err(f"SharedTypes.h missing {token}")
     if "SIMD3" in text or "float3" in text or "packed_float3" in text:
@@ -229,8 +230,8 @@ def check_versions() -> None:
     m2 = re.search(r"<key>CFBundleVersion</key>\s*<string>([^<]+)</string>", text)
     v, b = (m1.group(1) if m1 else "?"), (m2.group(1) if m2 else "?")
     print(f"  Info.plist version {v} ({b})")
-    if v != "2.0.0" or b != "2":
-        err(f"Info.plist version must be 2.0.0 (2), found {v} ({b})")
+    if v != "3.0.0" or b != "3":
+        err(f"Info.plist version must be 3.0.0 (3), found {v} ({b})")
     wf = ROOT / ".github/workflows/build-ipa.yml"
     if wf.exists() and "macos-15-intel" not in wf.read_text():
         err("build-ipa.yml must run on macos-15-intel")
@@ -311,12 +312,97 @@ def check_source_inventory() -> None:
         "App/Shaders/VoxelRaymarch.metal",
         "App/Shaders/Particles.metal",
         "App/Shaders/PostProcess.metal",
+        "App/Shaders/EntityRaster.metal",
+        "App/Sources/Sim/SimCore.swift",
+        "App/Sources/Game/FPWeapons.swift",
+        "App/Sources/UI/HUDLayout.swift",
+        "App/Resources/Art/test-tower-8f.json",
+        "App/Resources/Art/demolition-levels.json",
+        "App/Resources/Art/fp-weapons.json",
         "scripts/sync_art.sh",
         "scripts/verify_project.py",
     ]
     for rel in required:
         if not (ROOT / rel).exists():
             err(f"missing {rel}")
+
+
+def check_hud_layout() -> None:
+    """Re-implements HUDLayout.frame() from the Swift table and checks every HUD state on
+    iPhone SE / 15 / 15 Pro Max / iPad Air / iPad Pro: zero overlap, >= 12 pt gaps, inside the safe area."""
+    src = (ROOT / "App/Sources/UI/HUDLayout.swift").read_text()
+    table = {m.group(1): tuple(float(x) for x in m.group(2, 3, 4, 5))
+             for m in re.finditer(r'\("(\w+)",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\)', src)}
+    bm = re.search(r"static let base = \[([^\]]+)\]", src)
+    base = re.findall(r'"(\w+)"', bm.group(1)) if bm else []
+    states = {}
+    for m in re.finditer(r'\("([\w+]+)",\s*base \+ \[([^\]]+)\]\)', src):
+        states[m.group(1)] = base + re.findall(r'"(\w+)"', m.group(2))
+    if len(table) < 20 or len(states) < 6:
+        err(f"HUD layout parse failed ({len(table)} entries, {len(states)} states)")
+        return
+    devices = [("iPhone SE", 667, 375, (0, 0, 0, 0), False), ("iPhone 15", 852, 393, (59, 0, 59, 21), False),
+               ("iPhone 15 Pro Max", 932, 430, (59, 0, 59, 21), False), ("iPad Air", 1180, 820, (0, 24, 0, 20), True),
+               ("iPad Pro 12.9", 1366, 1024, (0, 24, 0, 20), True)]
+    rc = (75.0, 8.0, 702.0, 364.0)
+    bad = 0
+    min_gap = 1e9
+    for name, W, H, ins, pad in devices:
+        sx, sy, sw, sh = ins[0], ins[1], W - ins[0] - ins[2], H - ins[1] - ins[3]
+        if pad:
+            c = (sx + 24, sy + 24, sw - 48, sh - 48); sc = 1.0
+        else:
+            c = (sx + 16, sy + 8, sw - 32, sh - 8); sc = max(0.88, min(1.0, c[2] / rc[2]))
+        fr = {}
+        for k, (x, y, w, h) in table.items():
+            cx, cy = x + w / 2, y + h / 2
+            if abs(cx - 426) < 1:
+                X = c[0] + c[2] / 2 + (x - 426) * sc
+            elif cx < 426:
+                X = c[0] + (x - rc[0]) * sc
+            else:
+                X = c[0] + c[2] - (rc[0] + rc[2] - x) * sc
+            Y = c[1] + (y - rc[1]) * sc if cy < 196.5 else c[1] + c[3] - (rc[1] + rc[3] - y) * sc
+            fr[k] = (X, Y, w * sc, h * sc)
+        for st, keys in states.items():
+            for i in range(len(keys)):
+                a = fr[keys[i]]
+                if a[0] < sx - 0.01 or a[1] < sy - 0.01 or a[0] + a[2] > sx + sw + 0.01 or a[1] + a[3] > sy + sh + 0.01:
+                    err(f"HUD {name} [{st}] {keys[i]} outside safe area"); bad += 1
+                for j in range(i + 1, len(keys)):
+                    b = fr[keys[j]]
+                    dx = max(b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]))
+                    dy = max(b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]))
+                    g = max(dx, dy)
+                    min_gap = min(min_gap, g)
+                    if g < 12 - 0.01:
+                        err(f"HUD {name} [{st}] {keys[i]} <-> {keys[j]} gap {g:.1f} pt"); bad += 1
+    if bad == 0:
+        print(f"  HUD layout OK: {len(devices)} devices x {len(states)} states, zero overlap, min gap {min_gap:.1f} pt (>= 12)")
+
+
+def check_v3_resources() -> None:
+    art = ROOT / "App/Resources/Art"
+    try:
+        fp = json.loads((art / "fp-weapons.json").read_text())
+        ids = {w["id"] for w in fp.get("weapons", [])}
+        need = {"sledgehammer", "c4_detonator_charge", "rpg_launcher", "demolition_laser", "shaped_he_micronuke"}
+        if not need <= ids:
+            err(f"fp-weapons.json missing weapons {sorted(need - ids)}")
+        else:
+            print(f"  fp-weapons.json: {len(ids)} first-person weapons")
+        lv = json.loads((art / "demolition-levels.json").read_text())
+        if len(lv.get("levels", [])) != 3:
+            err("demolition-levels.json must define L1-L3")
+        tw = json.loads((art / "test-tower-8f.json").read_text())
+        if not tw:
+            err("test-tower-8f.json empty")
+    except Exception as e:
+        err(f"v3 resource check failed: {e}")
+    for f in ("test-tower-8f.json", "demolition-levels.json", "fp-weapons.json"):
+        src = ART_SRC / "v3-spec" / f
+        if src.exists() and src.read_bytes() != (art / f).read_bytes():
+            warn(f"Art/{f} differs from metro-raze-art/v3-spec (run scripts/sync_art.sh)")
 
 
 def main() -> int:
@@ -332,6 +418,8 @@ def main() -> int:
     check_shared_types()
     check_shader_entrypoints()
     check_assets()
+    check_v3_resources()
+    check_hud_layout()
     try_clang_metal_preprocess()
     check_versions()
     try_metal_lint()

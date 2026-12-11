@@ -1,35 +1,6 @@
 import UIKit
 import simd
 
-enum PlayerMode: Int, CaseIterable {
-    case onFoot = 0
-    case tank = 1
-    case fighter = 2
-    var title: String {
-        switch self {
-        case .onFoot: return "FOOT"
-        case .tank: return "TANK"
-        case .fighter: return "JET"
-        }
-    }
-}
-
-enum WeaponKind: Int, CaseIterable {
-    case hammer = 0
-    case c4 = 1
-    case rpg = 2
-    case laser = 3
-    case airstrike = 4
-    var title: String {
-        switch self {
-        case .hammer: return "HAMMER"
-        case .c4: return "C4"
-        case .rpg: return "RPG"
-        case .laser: return "LASER"
-        case .airstrike: return "STRIKE"
-        }
-    }
-}
 
 /// Unified keyboard + touch input. Held states are level-triggered, *Pressed flags are
 /// edge-triggered and cleared by endFrame() — which GameSession calls every frame, paused or not.
@@ -47,6 +18,11 @@ final class InputState {
     var qualityToggle = false
     var pauseToggle = false
     var weaponIndex = 0
+    // v3.0 toolbar hotkeys (keyboard): T slow-mo, Y free cam, H replay, Backspace reset
+    var slowMoPressed = false
+    var freeCamPressed = false
+    var replayPressed = false
+    var resetPressed = false
 
     private var keys = Set<String>()
     private var keyboardFire = false
@@ -56,10 +32,14 @@ final class InputState {
     private var touchSprint = false
     private var touchStick = SIMD2<Float>.zero
     private var touchStickActive = false
+    private var touchAscend = false
+    private var touchDescend = false
 
     /// SPRINT (foot) / BOOST (tank, jet throttle): keyboard Shift OR the HUD hold button (G1 fix).
     var sprintHeld: Bool { keys.contains("leftShift") || keys.contains("rightShift") || touchSprint }
-    var descendHeld: Bool { keys.contains("c") || keys.contains("leftControl") }
+    var descendHeld: Bool { keys.contains("c") || keys.contains("leftControl") || touchDescend }
+    /// Free-cam UP (Space held or the HUD hold button).
+    var ascendHeld: Bool { keys.contains("space") || touchAscend }
 
     func beginFrame() {
         var m = SIMD2<Float>.zero
@@ -88,6 +68,10 @@ final class InputState {
         enterExitPressed = false
         qualityToggle = false
         pauseToggle = false
+        slowMoPressed = false
+        freeCamPressed = false
+        replayPressed = false
+        resetPressed = false
     }
 
     // MARK: touch
@@ -108,11 +92,15 @@ final class InputState {
     }
 
     func setTouchSprint(_ held: Bool) { touchSprint = held }
+    func setTouchAscend(_ held: Bool) { touchAscend = held }
+    func setTouchDescend(_ held: Bool) { touchDescend = held }
 
     func releaseAllTouches() {
         touchFire = false
         touchAlt = false
         touchSprint = false
+        touchAscend = false
+        touchDescend = false
         touchStick = .zero
         touchStickActive = false
     }
@@ -132,7 +120,7 @@ final class InputState {
         case .keyboardRightArrow: keys.insert("rightArrow")
         case .keyboardC: keys.insert("c")
         case .keyboardLeftControl: keys.insert("leftControl")
-        case .keyboardSpacebar: jumpPressed = true
+        case .keyboardSpacebar: jumpPressed = true; keys.insert("space")
         case .keyboardLeftShift: keys.insert("leftShift")
         case .keyboardRightShift: keys.insert("rightShift")
         case .keyboardEscape, .keyboardP: pauseToggle = true
@@ -151,6 +139,10 @@ final class InputState {
             keyboardAlt = true
         case .keyboardB: bombPressed = true
         case .keyboardG: detonatePressed = true
+        case .keyboardT: slowMoPressed = true
+        case .keyboardY: freeCamPressed = true
+        case .keyboardH: replayPressed = true
+        case .keyboardDeleteOrBackspace: resetPressed = true
         default:
             if chars == " " { jumpPressed = true }
         }
@@ -168,6 +160,7 @@ final class InputState {
         case .keyboardRightArrow: keys.remove("rightArrow")
         case .keyboardC: keys.remove("c")
         case .keyboardLeftControl: keys.remove("leftControl")
+        case .keyboardSpacebar: keys.remove("space")
         case .keyboardLeftShift: keys.remove("leftShift")
         case .keyboardRightShift: keys.remove("rightShift")
         case .keyboardE, .keyboardF, .keyboardReturnOrEnter: keyboardFire = false

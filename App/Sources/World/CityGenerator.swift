@@ -15,6 +15,8 @@ final class CityGenerator {
     private let SIDEWALK = UInt8(MR_MAT_SIDEWALK)
     private let CONCRETE = UInt8(MR_MAT_CONCRETE)
     private let GLASS = UInt8(MR_MAT_GLASS)
+    /// GL-8: vehicle windows, bus shelters, aircraft glazing use plain glass (no window grid / interior).
+    private let GLASS_PLAIN_M = UInt8(MR_MAT_GLASS_PLAIN)
     private let STEEL = UInt8(MR_MAT_STEEL)
     private let BRICK = UInt8(MR_MAT_BRICK)
     private let OFFICE = UInt8(MR_MAT_OFFICE)
@@ -288,16 +290,16 @@ final class CityGenerator {
         let body = taxi ? YELLOW : palette[randInt(palette.count)]
         if alongZ {
             box(x, B, z, x + 1, B, z + 3, body)
-            box(x, B + 1, z + 1, x + 1, B + 1, z + 2, GLASS)
+            box(x, B + 1, z + 1, x + 1, B + 1, z + 2, GLASS_PLAIN_M)
         } else {
             box(x, B, z, x + 3, B, z + 1, body)
-            box(x + 1, B + 1, z, x + 2, B + 1, z + 1, GLASS)
+            box(x + 1, B + 1, z, x + 2, B + 1, z + 1, GLASS_PLAIN_M)
         }
     }
 
     private func busShelter(_ x: Int, _ z: Int, alongX: Bool) {
         if alongX {
-            box(x, B, z, x + 5, B + 2, z, GLASS)
+            box(x, B, z, x + 5, B + 2, z, GLASS_PLAIN_M)
             box(x, B + 3, z, x + 5, B + 3, z + 2, STEEL)
             put(x, B, z + 2, STEEL); put(x + 5, B, z + 2, STEEL)
             put(x, B + 1, z + 2, STEEL); put(x + 5, B + 1, z + 2, STEEL)
@@ -305,7 +307,7 @@ final class CityGenerator {
             box(x + 1, B, z + 1, x + 4, B, z + 1, WOOD)
             put(x + 5, B + 2, z, LAMP)
         } else {
-            box(x, B, z, x, B + 2, z + 5, GLASS)
+            box(x, B, z, x, B + 2, z + 5, GLASS_PLAIN_M)
             box(x, B + 3, z, x + 2, B + 3, z + 5, STEEL)
             box(x + 2, B, z, x + 2, B + 2, z, STEEL); box(x + 2, B, z + 5, x + 2, B + 2, z + 5, STEEL)
             box(x + 1, B, z + 1, x + 1, B, z + 4, WOOD)
@@ -1078,7 +1080,7 @@ final class CityGenerator {
         for z in stride(from: 128, through: 146, by: 9) {
             for x in stride(from: 354, through: 420, by: 13) {
                 box(x, B, z, x + 2, B + 2, z + 2, WHITE)            // cab
-                box(x, B + 1, z, x, B + 1, z + 2, GLASS)
+                box(x, B + 1, z, x, B + 1, z + 2, GLASS_PLAIN_M)
                 box(x + 3, B, z, x + 10, B, z + 2, STEEL)           // chassis
                 for xx in (x + 3)...(x + 10) {
                     box(xx, B + 1, z, xx, B + 2, z + 2, OILDRUM)
@@ -1194,13 +1196,13 @@ final class CityGenerator {
                     if dx * dx + dy * dy <= r * r {
                         let stripe = abs(dy + 0.3) < 0.6 && t > 0.15 && t < 0.88
                         let window = abs(dy - 0.8) < 0.5 && abs(dx) > 1.6 && z % 2 == 0 && t > 0.2 && t < 0.85
-                        put(x, y, z, window ? GLASS : (stripe ? BLUE : WHITE))
+                        put(x, y, z, window ? GLASS_PLAIN_M : (stripe ? BLUE : WHITE))
                     }
                 }
             }
         }
         // cockpit glass
-        box(cx - 1, Int(fy) + 1, z1 - 4, cx + 1, Int(fy) + 1, z1 - 3, GLASS)
+        box(cx - 1, Int(fy) + 1, z1 - 4, cx + 1, Int(fy) + 1, z1 - 3, GLASS_PLAIN_M)
         // wings (swept back) at ~45% length
         let wz = z0 + len * 45 / 100
         for i in 0...19 {

@@ -1,0 +1,586 @@
+{
+ "schema": "metroraze.demolition-levels/1",
+ "units": "metres, arena-local; x east, z north; origin SW corner of the 240x240 m arena",
+ "arenaM": [
+  240,
+  240
+ ],
+ "conventions": {
+  "azimuthDeg": "clockwise from +Z (0=N,90=E,180=S,270=W) viewed from above",
+  "demolitionPct": "destroyed hp-weighted voxel mass of the target, measured 4 s after last motion",
+  "collateralDamagePct": "destroyed hp-weighted voxel mass of a protected building; star metric = worst building; exceeding a building's maxCollateralDamagePct = instant FAIL",
+  "explosiveUnits": "c4=1, rpg rocket=2, shaped_he charge=4 (demolition_laser uses energy, not budget); minRemainingExplosives counted in units",
+  "starRule": "3 stars need ALL three metrics of star 3; each star's thresholds are strictly harder than the previous (demolition up, remaining explosives up, collateral down)"
+ },
+ "levels": [
+  {
+   "id": "L1",
+   "name": "街角旧商厦定点倾倒 · Corner Mall Topple",
+   "difficulty": 1,
+   "timeLimitSec": 420,
+   "targetBuilding": {
+    "blueprintRef": "test-tower-8f.json",
+    "originM": [
+     112,
+     112
+    ],
+    "footprintM": [
+     16,
+     16
+    ],
+    "floors": 8,
+    "heightM": 30.0,
+    "structuralFeatures": "4x4 RC column grid (4.4 m pitch), central concrete core, brick partitions, curtain wall; no transfer floors",
+    "recommendedChargeHints": [
+     {
+      "floor": 1,
+      "where": "all 4 south-row columns (z gridline 0) + 2 inner south-centre columns",
+      "c4": 6,
+      "delaySec": 0.0,
+      "note": "cut the south support line first, tower hinges toward +Z"
+     },
+     {
+      "floor": 2,
+      "where": "south half of core wall",
+      "c4": 2,
+      "delaySec": 0.15,
+      "note": "release the core so the hinge rotates cleanly"
+     },
+     {
+      "floor": 1,
+      "where": "north-row columns",
+      "c4": 0,
+      "delaySec": 0,
+      "note": "do NOT charge: they are the hinge"
+     }
+    ]
+   },
+   "safeCollapseSector": {
+    "azimuthDeg": 0,
+    "halfAngleDeg": 20,
+    "apexM": [
+     120,
+     128
+    ],
+    "rangeM": 36,
+    "polygonM": [
+     [
+      120,
+      128
+     ],
+     [
+      107.69,
+      161.83
+     ],
+     [
+      113.75,
+      163.45
+     ],
+     [
+      120.0,
+      164.0
+     ],
+     [
+      126.25,
+      163.45
+     ],
+     [
+      132.31,
+      161.83
+     ]
+    ],
+    "boundsM": [
+     107.69,
+     128,
+     132.31,
+     164.0
+    ]
+   },
+   "protectedBuildings": [
+    {
+     "id": "L1_P1",
+     "name": "派出所 Police Station",
+     "rectM": [
+      150,
+      96,
+      172,
+      126
+     ],
+     "maxCollateralDamagePct": 25,
+     "note": "east, 30 m from target"
+    },
+    {
+     "id": "L1_P2",
+     "name": "银行支行 Bank Branch",
+     "rectM": [
+      68,
+      100,
+      92,
+      130
+     ],
+     "maxCollateralDamagePct": 25,
+     "note": "west, 28 m"
+    },
+    {
+     "id": "L1_P3",
+     "name": "公寓楼 Apartment Block",
+     "rectM": [
+      100,
+      176,
+      140,
+      200
+     ],
+     "maxCollateralDamagePct": 25,
+     "note": "north beyond the fall zone: overshoot hits it"
+    }
+   ],
+   "loadout": {
+    "weapons": [
+     "sledgehammer",
+     "c4_detonator_charge"
+    ],
+    "c4Charges": 12,
+    "rpgRockets": 0,
+    "shapedHeCharges": 0,
+    "explosiveBudgetUnits": 12
+   },
+   "starThresholds": {
+    "1": {
+     "minDemolitionPct": 70,
+     "minRemainingExplosives": 0,
+     "maxCollateralDamagePct": 20
+    },
+    "2": {
+     "minDemolitionPct": 85,
+     "minRemainingExplosives": 3,
+     "maxCollateralDamagePct": 10
+    },
+    "3": {
+     "minDemolitionPct": 95,
+     "minRemainingExplosives": 6,
+     "maxCollateralDamagePct": 4
+    }
+   },
+   "unlockReward": {
+    "onClear": [
+     {
+      "type": "weapon",
+      "id": "rpg_launcher"
+     },
+     {
+      "type": "vehicle_summon",
+      "id": "tank"
+     }
+    ],
+    "onThreeStar": [
+     {
+      "type": "skin",
+      "id": "tank_desert_camo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "L2",
+   "name": "河畔双邻塔窄缝定向折断 · Riverside Twin Towers",
+   "difficulty": 2,
+   "timeLimitSec": 600,
+   "targetBuilding": {
+    "blueprintRef": "procedural: test-tower-8f rules, floors=12, plan 140x140 voxels, 4x4 column grid",
+    "originM": [
+     96,
+     100
+    ],
+    "footprintM": [
+     14,
+     14
+    ],
+    "floors": 12,
+    "heightM": 44.4,
+    "structuralFeatures": "RC frame with perimeter shear wall; 6 m slot to twin tower B on the east face; river promenade to the south",
+    "recommendedChargeHints": [
+     {
+      "floor": 1,
+      "where": "west half of core",
+      "c4": 2,
+      "delaySec": 0.0,
+      "note": "west support released with the west row"
+     },
+     {
+      "floor": 1,
+      "where": "west-row columns",
+      "c4": 4,
+      "delaySec": 0.0,
+      "note": "west side drops first so the tower rotates away from B toward -X"
+     },
+     {
+      "floor": 1,
+      "where": "east-row columns",
+      "c4": 4,
+      "delaySec": 0.35,
+      "note": "0.35 s later: east side follows, pulls the top west"
+     },
+     {
+      "floor": 7,
+      "where": "mid-height core + corners",
+      "c4": 2,
+      "delaySec": 0.8,
+      "note": "fold the upper half westward (break the crown over the slot)"
+     }
+    ]
+   },
+   "safeCollapseSector": {
+    "azimuthDeg": 270,
+    "halfAngleDeg": 15,
+    "apexM": [
+     96,
+     107
+    ],
+    "rangeM": 52,
+    "polygonM": [
+     [
+      96,
+      107
+     ],
+     [
+      45.77,
+      93.54
+     ],
+     [
+      44.44,
+      100.21
+     ],
+     [
+      44.0,
+      107.0
+     ],
+     [
+      44.44,
+      113.79
+     ],
+     [
+      45.77,
+      120.46
+     ]
+    ],
+    "boundsM": [
+     44.0,
+     93.54,
+     96,
+     120.46
+    ]
+   },
+   "protectedBuildings": [
+    {
+     "id": "L2_P1",
+     "name": "双塔B Twin Tower B",
+     "rectM": [
+      116,
+      100,
+      130,
+      114
+     ],
+     "maxCollateralDamagePct": 12,
+     "note": "6 m slot; hardest constraint"
+    },
+    {
+     "id": "L2_P2",
+     "name": "滨河酒店 Riverside Hotel",
+     "rectM": [
+      40,
+      140,
+      66,
+      170
+     ],
+     "maxCollateralDamagePct": 20,
+     "note": "north-west"
+    },
+    {
+     "id": "L2_P3",
+     "name": "滨河步道桥头 Promenade Pier",
+     "rectM": [
+      20,
+      70,
+      120,
+      78
+     ],
+     "maxCollateralDamagePct": 20,
+     "note": "south, long thin"
+    },
+    {
+     "id": "L2_P4",
+     "name": "地铁站 Metro Station",
+     "rectM": [
+      150,
+      60,
+      180,
+      90
+     ],
+     "maxCollateralDamagePct": 20,
+     "note": "south-east"
+    }
+   ],
+   "loadout": {
+    "weapons": [
+     "sledgehammer",
+     "c4_detonator_charge",
+     "rpg_launcher"
+    ],
+    "c4Charges": 12,
+    "rpgRockets": 3,
+    "shapedHeCharges": 0,
+    "explosiveBudgetUnits": 18
+   },
+   "starThresholds": {
+    "1": {
+     "minDemolitionPct": 75,
+     "minRemainingExplosives": 0,
+     "maxCollateralDamagePct": 10
+    },
+    "2": {
+     "minDemolitionPct": 88,
+     "minRemainingExplosives": 4,
+     "maxCollateralDamagePct": 5
+    },
+    "3": {
+     "minDemolitionPct": 96,
+     "minRemainingExplosives": 8,
+     "maxCollateralDamagePct": 1.5
+    }
+   },
+   "unlockReward": {
+    "onClear": [
+     {
+      "type": "weapon",
+      "id": "demolition_laser"
+     },
+     {
+      "type": "vehicle_summon",
+      "id": "fighter"
+     },
+     {
+      "type": "disaster",
+      "id": "earthquake"
+     }
+    ],
+    "onThreeStar": [
+     {
+      "type": "skin",
+      "id": "fighter_night_raid"
+     }
+    ]
+   }
+  },
+  {
+   "id": "L3",
+   "name": "核芯金融塔多点时序爆破 · Core Financial Tower",
+   "difficulty": 3,
+   "timeLimitSec": 900,
+   "targetBuilding": {
+    "blueprintRef": "procedural: test-tower-8f rules, floors=16, plan 240x240 voxels, 5x5 column grid, 2 transfer floors (F1,F9)",
+    "originM": [
+     108,
+     108
+    ],
+    "footprintM": [
+     24,
+     24
+    ],
+    "floors": 16,
+    "heightM": 58.8,
+    "structuralFeatures": "5x5 RC column grid, large central core, transfer slab at F9, glass crown; 5 protected buildings within 45 m",
+    "recommendedChargeHints": [
+     {
+      "floor": 1,
+      "where": "group A: north & west perimeter columns (hinge lift-off)",
+      "c4": 6,
+      "delaySec": 0.0,
+      "note": "drops the NW side"
+     },
+     {
+      "floor": 1,
+      "where": "group B: core walls",
+      "c4": 4,
+      "delaySec": 0.25,
+      "note": "release core mid-drop"
+     },
+     {
+      "floor": 1,
+      "where": "group C: south-east perimeter columns",
+      "c4": 4,
+      "delaySec": 0.55,
+      "note": "last supports; tower rotates toward SE (azimuth 135)"
+     },
+     {
+      "floor": 9,
+      "where": "group D: transfer-floor columns",
+      "c4": 0,
+      "delaySec": 1.1,
+      "note": "shaped_he x2 here: shears the crown into the lot"
+     },
+     {
+      "floor": 9,
+      "where": "group D shaped_he",
+      "c4": 0,
+      "delaySec": 1.1,
+      "note": "shapedHeCharges 2"
+     }
+    ]
+   },
+   "safeCollapseSector": {
+    "azimuthDeg": 135,
+    "halfAngleDeg": 12,
+    "apexM": [
+     132,
+     108
+    ],
+    "rangeM": 70,
+    "polygonM": [
+     [
+      132,
+      108
+     ],
+     [
+      190.71,
+      69.88
+     ],
+     [
+      186.4,
+      63.95
+     ],
+     [
+      181.5,
+      58.5
+     ],
+     [
+      176.05,
+      53.6
+     ],
+     [
+      170.12,
+      49.29
+     ]
+    ],
+    "boundsM": [
+     132,
+     49.29,
+     190.71,
+     108
+    ]
+   },
+   "protectedBuildings": [
+    {
+     "id": "L3_P1",
+     "name": "证券交易所 Stock Exchange",
+     "rectM": [
+      60,
+      100,
+      96,
+      140
+     ],
+     "maxCollateralDamagePct": 10,
+     "note": "west"
+    },
+    {
+     "id": "L3_P2",
+     "name": "酒店塔 Hotel Tower",
+     "rectM": [
+      140,
+      150,
+      170,
+      180
+     ],
+     "maxCollateralDamagePct": 10,
+     "note": "north-east"
+    },
+    {
+     "id": "L3_P3",
+     "name": "地铁枢纽 Metro Hub",
+     "rectM": [
+      70,
+      50,
+      100,
+      80
+     ],
+     "maxCollateralDamagePct": 12,
+     "note": "south-west"
+    },
+    {
+     "id": "L3_P4",
+     "name": "医院附楼 Hospital Annex",
+     "rectM": [
+      170,
+      100,
+      200,
+      130
+     ],
+     "maxCollateralDamagePct": 8,
+     "note": "east, strict"
+    },
+    {
+     "id": "L3_P5",
+     "name": "历史大厅 Heritage Hall",
+     "rectM": [
+      104,
+      40,
+      128,
+      66
+     ],
+     "maxCollateralDamagePct": 8,
+     "note": "south, strict"
+    }
+   ],
+   "loadout": {
+    "weapons": [
+     "c4_detonator_charge",
+     "rpg_launcher",
+     "demolition_laser",
+     "shaped_he_micronuke"
+    ],
+    "c4Charges": 16,
+    "rpgRockets": 3,
+    "shapedHeCharges": 2,
+    "explosiveBudgetUnits": 30
+   },
+   "starThresholds": {
+    "1": {
+     "minDemolitionPct": 78,
+     "minRemainingExplosives": 0,
+     "maxCollateralDamagePct": 8
+    },
+    "2": {
+     "minDemolitionPct": 90,
+     "minRemainingExplosives": 6,
+     "maxCollateralDamagePct": 4
+    },
+    "3": {
+     "minDemolitionPct": 97,
+     "minRemainingExplosives": 12,
+     "maxCollateralDamagePct": 1.0
+    }
+   },
+   "unlockReward": {
+    "onClear": [
+     {
+      "type": "weapon",
+      "id": "shaped_he_micronuke"
+     },
+     {
+      "type": "disaster",
+      "id": "tornado"
+     },
+     {
+      "type": "disaster",
+      "id": "meteor_shower"
+     }
+    ],
+    "onThreeStar": [
+     {
+      "type": "skin",
+      "id": "all_vehicles_gold"
+     }
+    ]
+   }
+  }
+ ]
+}

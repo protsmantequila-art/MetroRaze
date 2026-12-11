@@ -258,15 +258,26 @@ struct ArtCatalog {
     }
 
     private static func loadJSON<T: Decodable>(_ type: T.Type, name: String) -> T {
+        do {
+            return try loadResource(type, name: name)
+        } catch {
+            fatalError("Missing/invalid art JSON \(name).json: \(error)")
+        }
+    }
+
+    /// Bundle lookup (Art/ subfolder or flat), then the repo / art-drop paths (Linux tests, previews).
+    static func loadResource<T: Decodable>(_ type: T.Type, name: String) throws -> T {
         let urls: [URL?] = [
             Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "Art"),
             Bundle.main.url(forResource: name, withExtension: "json"),
             URL(fileURLWithPath: "/workspace/metro-raze-ios/App/Resources/Art/\(name).json"),
+            URL(fileURLWithPath: "/workspace/metro-raze-art/v3-spec/\(name).json"),
             URL(fileURLWithPath: "/workspace/metro-raze-art/\(name).json")
         ]
-        var lastError: Error?
+        var lastError: Error = NSError(domain: "MetroRaze", code: 404, userInfo: [NSLocalizedDescriptionKey: "\(name).json not found"])
         for url in urls {
             guard let url else { continue }
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
             do {
                 let data = try Data(contentsOf: url)
                 return try JSONDecoder().decode(T.self, from: data)
@@ -274,7 +285,7 @@ struct ArtCatalog {
                 lastError = error
             }
         }
-        fatalError("Missing/invalid art JSON \(name).json: \(String(describing: lastError))")
+        throw lastError
     }
 
     static func hexToLinear(_ hex: String) -> SIMD3<Float> {
@@ -315,10 +326,89 @@ struct ArtCatalog {
         ExtraMaterial(id: Int(MR_MAT_LAMP_WARM), hex: "#FFB060", roughness: 0.3, metal: 0.0, reflect: 0.05, emissive: 2.6, jitter: 0.0, hp: 30),
         ExtraMaterial(id: Int(MR_MAT_NEON_RED), hex: "#FF2A2A", roughness: 0.3, metal: 0.0, reflect: 0.05, emissive: 3.2, jitter: 0.0, hp: 30),
         ExtraMaterial(id: Int(MR_MAT_EARTH), hex: "#5A4A3A", roughness: 0.95, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.12, hp: 120),
+        // v3.0 — GL-8 plain glass, shards, and the 10 cm test-tower table (hex / roughness / metalness / hp
+        // copied from test-tower-8f.json ids 101..114; verify_project.py cross-checks them).
+        ExtraMaterial(id: Int(MR_MAT_GLASS_PLAIN), hex: "#1E2A33", roughness: 0.05, metal: 0.0, reflect: 0.5, emissive: 0, jitter: 0.0, hp: 6),
+        ExtraMaterial(id: Int(MR_MAT_REBAR), hex: "#3A424D", roughness: 0.55, metal: 0.9, reflect: 0.3, emissive: 0, jitter: 0.04, hp: 60),
+        ExtraMaterial(id: Int(MR_MAT_GLASS_SHARD), hex: "#9CC3D6", roughness: 0.1, metal: 0.0, reflect: 0.3, emissive: 0, jitter: 0.1, hp: 4),
+        ExtraMaterial(id: Int(MR_MAT_CONC_CORE), hex: "#7E848C", roughness: 0.9, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.06, hp: 80),
+        ExtraMaterial(id: Int(MR_MAT_CONC_SKIN), hex: "#8E959E", roughness: 0.88, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.05, hp: 40),
+        ExtraMaterial(id: Int(MR_MAT_GLASS_CURTAIN), hex: "#CFE8F7", roughness: 0.04, metal: 0.0, reflect: 0.6, emissive: 0, jitter: 0.0, hp: 6),
+        ExtraMaterial(id: Int(MR_MAT_WIN_FRAME), hex: "#23272D", roughness: 0.35, metal: 0.85, reflect: 0.2, emissive: 0, jitter: 0.03, hp: 45),
+        ExtraMaterial(id: Int(MR_MAT_BRICK_PART), hex: "#9E4736", roughness: 0.85, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.08, hp: 25),
+        ExtraMaterial(id: Int(MR_MAT_WOOD_FLOOR), hex: "#A9794B", roughness: 0.7, metal: 0.0, reflect: 0.02, emissive: 0, jitter: 0.08, hp: 10),
+        ExtraMaterial(id: Int(MR_MAT_WOOD_FURN), hex: "#8B6239", roughness: 0.65, metal: 0.0, reflect: 0.02, emissive: 0, jitter: 0.08, hp: 8),
+        ExtraMaterial(id: Int(MR_MAT_TRIM), hex: "#B4AA9B", roughness: 0.8, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.05, hp: 30),
+        ExtraMaterial(id: Int(MR_MAT_DRUM), hex: "#C8321F", roughness: 0.45, metal: 0.6, reflect: 0.1, emissive: 0, jitter: 0.04, hp: 12),
+        ExtraMaterial(id: Int(MR_MAT_PIPE), hex: "#2F7FD6", roughness: 0.3, metal: 0.7, reflect: 0.15, emissive: 0, jitter: 0.03, hp: 10),
+        ExtraMaterial(id: Int(MR_MAT_EBOX), hex: "#F2C200", roughness: 0.5, metal: 0.4, reflect: 0.08, emissive: 0, jitter: 0.03, hp: 14),
+        ExtraMaterial(id: Int(MR_MAT_WIRE), hex: "#14161A", roughness: 0.6, metal: 0.2, reflect: 0.02, emissive: 0, jitter: 0.02, hp: 3),
+        ExtraMaterial(id: Int(MR_MAT_ROOF_HVAC), hex: "#A7B0B5", roughness: 0.55, metal: 0.5, reflect: 0.1, emissive: 0, jitter: 0.04, hp: 30),
+        ExtraMaterial(id: Int(MR_MAT_RUBBLE), hex: "#6F737A", roughness: 0.95, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.16, hp: 30),
+        ExtraMaterial(id: Int(MR_MAT_BRICK_LOOSE), hex: "#8E4233", roughness: 0.9, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.14, hp: 15),
+        ExtraMaterial(id: Int(MR_MAT_WOOD_PLANK), hex: "#8A6440", roughness: 0.75, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.12, hp: 6),
+        ExtraMaterial(id: Int(MR_MAT_PAVING), hex: "#8C8A84", roughness: 0.85, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.06, hp: 220),
     ]
 
+    /// Logical test-tower material id (101..114) -> 6-bit voxel id.
+    static func voxelID(forTowerMaterial id: Int) -> UInt8 {
+        switch id {
+        case 101: return UInt8(MR_MAT_REBAR)
+        case 102: return UInt8(MR_MAT_CONC_CORE)
+        case 103: return UInt8(MR_MAT_CONC_SKIN)
+        case 104: return UInt8(MR_MAT_GLASS_CURTAIN)
+        case 105: return UInt8(MR_MAT_WIN_FRAME)
+        case 106: return UInt8(MR_MAT_BRICK_PART)
+        case 107: return UInt8(MR_MAT_WOOD_FLOOR)
+        case 108: return UInt8(MR_MAT_WOOD_FURN)
+        case 109: return UInt8(MR_MAT_TRIM)
+        case 110: return UInt8(MR_MAT_DRUM)
+        case 111: return UInt8(MR_MAT_PIPE)
+        case 112: return UInt8(MR_MAT_EBOX)
+        case 113: return UInt8(MR_MAT_WIRE)
+        case 114: return UInt8(MR_MAT_ROOF_HVAC)
+        default: return UInt8(MR_MAT_CONC_SKIN)
+        }
+    }
+
+    /// Density (kg/m^3) per voxel material (tower JSON values; city defaults).
+    static func density(_ m: UInt8) -> Float {
+        switch Int32(m) {
+        case MR_MAT_REBAR: return 7850
+        case MR_MAT_CONC_CORE, MR_MAT_CONCRETE, MR_MAT_VIADUCT, MR_MAT_RUBBLE: return 2500
+        case MR_MAT_CONC_SKIN: return 2400
+        case MR_MAT_GLASS_CURTAIN, MR_MAT_GLASS, MR_MAT_GLASS_PLAIN, MR_MAT_GLASS_SHARD: return 2500
+        case MR_MAT_WIN_FRAME: return 2700
+        case MR_MAT_BRICK_PART, MR_MAT_BRICK, MR_MAT_BRICK_LOOSE: return 1800
+        case MR_MAT_WOOD_FLOOR, MR_MAT_WOOD, MR_MAT_WOOD_PLANK: return 700
+        case MR_MAT_WOOD_FURN: return 650
+        case MR_MAT_TRIM: return 2200
+        case MR_MAT_DRUM: return 800
+        case MR_MAT_PIPE: return 1000
+        case MR_MAT_EBOX: return 1200
+        case MR_MAT_WIRE: return 900
+        case MR_MAT_ROOF_HVAC: return 900
+        case MR_MAT_STEEL: return 7850
+        default: return 1600
+        }
+    }
+
+    /// Rubble material a falling part bakes into when it settles (GL-7: glass never bakes as pane glass).
+    static func rubbleMaterial(for m: UInt8) -> UInt8? {
+        switch Int32(m) {
+        case MR_MAT_GLASS, MR_MAT_GLASS_CURTAIN, MR_MAT_GLASS_PLAIN, MR_MAT_GLASS_SHARD: return nil
+        case MR_MAT_BRICK, MR_MAT_BRICK_PART, MR_MAT_BRICK_LOOSE: return UInt8(MR_MAT_BRICK_LOOSE)
+        case MR_MAT_WOOD, MR_MAT_WOOD_FLOOR, MR_MAT_WOOD_FURN, MR_MAT_WOOD_PLANK: return UInt8(MR_MAT_WOOD_PLANK)
+        case MR_MAT_REBAR, MR_MAT_STEEL, MR_MAT_WIN_FRAME, MR_MAT_PIPE, MR_MAT_ROOF_HVAC, MR_MAT_HVAC: return m
+        case MR_MAT_DRUM, MR_MAT_EBOX, MR_MAT_WIRE: return m
+        case MR_MAT_CONCRETE, MR_MAT_CONC_CORE, MR_MAT_CONC_SKIN, MR_MAT_TRIM, MR_MAT_VIADUCT, MR_MAT_OFFICE, MR_MAT_RUBBLE:
+            return UInt8(MR_MAT_RUBBLE)
+        default: return m
+        }
+    }
+
     func hardness(for material: UInt8) -> Float {
-        let idx = Int(material)
+        let idx = Int(material & UInt8(MR_MAT_MASK))
         guard idx >= 0, idx < materialsGPU.count else { return 100 }
         return max(materialsGPU[idx].emissive.w, 1)
     }
@@ -329,7 +419,7 @@ struct ArtCatalog {
     }
 
     func albedo(for material: UInt8) -> SIMD3<Float> {
-        let idx = Int(material)
+        let idx = Int(material & UInt8(MR_MAT_MASK))
         guard idx >= 0, idx < materialsGPU.count else { return SIMD3<Float>(repeating: 0.5) }
         let a = materialsGPU[idx].albedo
         return SIMD3<Float>(a.x, a.y, a.z)

@@ -22,6 +22,16 @@ for f in palette.json city-spec.json hud-spec.md; do
   fi
 done
 
+# v3.0 specs (8F tower blueprint, L1-L3 levels, first-person weapons, VFX / HUD layout)
+for f in test-tower-8f.json demolition-levels.json fp-weapons.json v3-vfx-hud.md; do
+  if [[ -f "$ART/v3-spec/$f" ]]; then
+    cp -f "$ART/v3-spec/$f" "$DST/$f"
+    echo "synced v3-spec/$f"
+  else
+    echo "WARN: missing $ART/v3-spec/$f"
+  fi
+done
+
 ICON_SRC="$ART/icons/AppIcon-1024.png"
 if [[ -f "$ICON_SRC" ]]; then
   mkdir -p "$(dirname "$ICON_DST")"

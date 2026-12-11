@@ -225,7 +225,7 @@ enum VehicleModels {
     }
 
     /// Visible laser beam from `a` to `b` (emissive, pattern BEAM).
-    static func beam(from a: SIMD3<Float>, to b: SIMD3<Float>, into list: inout [EntityInstanceGPU]) {
+    static func beam(from a: SIMD3<Float>, to b: SIMD3<Float>, width: Float = 0.12, into list: inout [EntityInstanceGPU]) {
         let d = b - a
         let len = simd_length(d)
         guard len > 0.1 else { return }
@@ -233,7 +233,7 @@ enum VehicleModels {
         let yaw = atan2(dir.x, dir.z)
         let pitch = asin(max(-1, min(1, dir.y)))
         let m = MathUtil.translation((a + b) * 0.5) * MathUtil.rotationY(yaw) * MathUtil.rotationX(-pitch)
-            * MathUtil.scale(SIMD3(0.12, 0.12, len))
+            * MathUtil.scale(SIMD3(width, width, len))
         list.append(EntityInstanceGPU(model: m, color: SIMD4(0, 0, 0, 1), material: SIMD4(0, 1, 0, Float(MR_PAT_BEAM)),
                                       emissive: SIMD4(14, 1.2, 0.6, 0)))
     }

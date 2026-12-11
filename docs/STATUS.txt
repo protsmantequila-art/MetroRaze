@@ -1,5 +1,8 @@
-MetroRaze iOS v2.0.0 (build 2) — overhaul implemented in the working tree (NOT pushed, NOT tagged).
+MetroRaze iOS v3.0.0 (build 3) — v3 upgrade implemented in the working tree (NOT pushed, NOT tagged).
 Path: /workspace/metro-raze-ios
-CI: .github/workflows/build-ipa.yml stays on macos-15-intel.
-verify_project.py: OK, 0 warnings (Info.plist 2.0.0/2, metal_lint Metal 3.0 rules, swiftc -typecheck vs iPhoneOS16.5.sdk).
-Linux runtime harness (city generation, collapse/debris) exercised; not run: real Xcode metallib / device.
+CI: .github/workflows/build-ipa.yml stays on macos-15-intel (verify_project.py enforces it).
+verify_project.py: OK, 0 warnings (Info.plist 3.0.0/3, v3 resources, HUD zero-overlap 5 devices x 8 states (min gap 12.7 pt),
+  metal_lint Metal 3.0 rules, swiftc -typecheck of 30 Swift files vs iPhoneOS16.5.sdk, arm64-apple-ios16.0).
+Linux runtime test: tests/linux-runtime/run.sh -> FAILURES: 0 (T1 8F tower gen, T2 collapse+telegraph, T3 rubble baking,
+  T4 chain reactions, T5 quake/tornado/meteors, T6 L1-L3 stars/unlocks/UserDefaults, T7 layered speed-of-sound audio, T8 scene switch).
+Not run here: real Xcode build / metallib compile, Simulator or device (frame time, touch HUD, audio output, haptics).

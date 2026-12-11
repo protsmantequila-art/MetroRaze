@@ -1,0 +1,130 @@
+== T1 tower generation (142 ms)
+  grid 256x320x256 s=0.1 groundY=9 painted=2189679 parts=2661 members=400
+  PASS tower solid voxels == JSON stats 1,871,484 (got 1871484)
+  PASS per-material counts match the JSON stats (14 materials)
+  PASS spawn SIMD3<Float>(12.8, 1.0, 2.0) is clear (player capsule box)
+  PASS spawn stands on the paving top (cell y 10)
+  PASS 510 curtain panes, 1 voxel thick, seated (no gaps below): panes=510 bad=0
+  PASS tower base sits on the ground top (MR_DEMO_GROUND_TOP_M)
+  PASS props: drums 35/35 pipes 32/32 electrical 32/32
+  member solve 0.000 ms; max ratio 0.5555556
+== T2 collapse chain
+  [S1 corner column] failed 1/400 telegraphs 0 cancelled 0 bodies now 0 max 1 splits 0 impacts 0 baked 346 vox / 24 jobs, pending 0, rebar hangers 1 torn 0
+     frame avg 0.02 ms max 0.4 ms; member solve max 0.079 ms
+     | load DEMO FIELD 10cm TEST TOWER (SANDBOX) in 131 ms
+     | 0.05 released 1 members (5 t)
+  PASS S1: one corner column removed -> no collapse (failed 1)
+  reset in 29.4 ms
+  [S2 two adjacent] failed 33/400 telegraphs 14 cancelled 1 bodies now 234 max 237 splits 43 impacts 195 baked 28002 vox / 180 jobs, pending 0, rebar hangers 7 torn 12
+     frame avg 0.70 ms max 34.8 ms; member solve max 0.753 ms
+     | 7.90 released 3 members (54 t)
+     | 8.05 released 1 members (3 t)
+     | 8.55 warning 11 trigger 5 (column L1) atRisk 378 tilt 218 dur 3.00
+     | 8.60 warning 11 cancelled
+     | 8.65 warning 12 trigger 120 (beamX L3) atRisk 9 tilt 0 dur 3.00
+     | 8.65 released 4 members (87 t)
+     | 8.70 warning 9 expired failed=yes
+     | 9.30 released 1 members (5 t)
+     | 9.35 warning 13 trigger 58 (column L2) atRisk 360 tilt 222 dur 3.00
+     | 9.65 released 1 members (5 t)
+     | 9.70 warning 14 trigger 8 (column L1) atRisk 350 tilt 142 dur 3.00
+     | 10.35 warning 10 expired failed=yes
+     | 10.35 released 6 members (23 t)
+     | 10.35 warning 12 expired failed=yes
+     | 11.15 released 1 members (47 t)
+     | 11.85 released 1 members (5 t)
+  PASS S2: telegraph started (14)
+  PASS S2: partial collapse after telegraph (failed 33)
+  [S3 all storey-1] failed 400/400 telegraphs 1 cancelled 0 bodies now 135 max 256 splits 244 impacts 1821 baked 1701754 vox / 8944 jobs, pending 0, rebar hangers 17 torn 82
+     frame avg 1.39 ms max 43.7 ms; member solve max 0.298 ms
+     | 9.70 warning 14 trigger 8 (column L1) atRisk 350 tilt 142 dur 3.00
+     | 10.35 warning 10 expired failed=yes
+     | 10.35 released 6 members (23 t)
+     | 10.35 warning 12 expired failed=yes
+     | 11.15 released 1 members (47 t)
+     | 11.85 released 1 members (5 t)
+     | 0.05 warning 1 trigger 16 (beamX L1) atRisk 399 tilt 190 dur 1.00
+     | 0.05 released 16 members (80 t)
+     | 1.05 warning 1 expired failed=yes
+     | 1.05 released 384 members (4039 t)
+  PASS S3: full cascade (failed 400/400)
+  tower material above 4 m remaining: 109398
+== T3 rubble baking
+  settled after +23.5 s: bodies 0 pending bakes 0 baked 1704095 vox in 9150 jobs, overflow 1492
+  PASS debris baked back into the voxel grid as static rubble (1704095 vox)
+  PASS all rigid bodies settled and baked (bodies 0)
+  PASS mass kept as rubble: 1595732/1871484 solid voxels above ground (933137 RUBBLE), dense pile top 24.5 m
+== T4 chain reactions
+  igniting drum drum_F1_1 at SIMD3<Float>(11.6, 1.85, 7.2000003) (5 drums within 2.5 m)
+  exploded 11 burst 2 sparking 5 ignitions-from-sparks 1
+     | 54.67 armed drum_F1_1 (hp)
+     | 54.67 armed drum_F1_2 (chain d=0.8)
+     | 54.67 armed drum_F1_3 (chain d=1.6)
+     | 54.67 armed drum_F1_4 (chain d=0.8)
+     | 54.67 armed drum_F1_5 (chain d=1.1)
+     | 54.67 armed drum_F1_6 (chain d=1.8)
+     | 54.82 EXPLODE drum_F1_2
+     | 54.82 EXPLODE drum_F1_4
+     | 54.85 EXPLODE drum_F1_5
+     | 54.87 EXPLODE drum_F1_3
+  PASS drum cook-off chain: 11 drums exploded from one hit
+  PASS water pipe burst into a jet (4)
+  PASS electrical box sparking (6)
+== T5 disasters
+  quake M8.5: peak PGA 1.1 g, glass 100832 -> 6621, failed members 400, telegraphs 17, log ["quake M8.5 pga 1.10g", "quake end"]
+  PASS quake M8.5 ran its envelope (peak 1.1 g) and ended
+  PASS quake shook glass out of the curtain wall (94211 voxels)
+  PASS quake lateral load reached the member graph (failed 400, telegraphs 17)
+   t=0s base SIMD3<Float>(7.0890737, 1.0, 5.8562636) lifted 0 bodies 0 failed 0
+   t=4s base SIMD3<Float>(8.604585, 1.0, 7.7186174) lifted 22 bodies 22 failed 0
+   t=8s base SIMD3<Float>(10.180145, 1.0, 9.009505) lifted 60 bodies 61 failed 2
+   t=12s base SIMD3<Float>(11.029329, 1.0, 9.848486) lifted 60 bodies 72 failed 6
+   t=16s base SIMD3<Float>(11.686737, 1.0, 10.897993) lifted 60 bodies 167 failed 14
+   t=20s base SIMD3<Float>(13.035728, 1.0, 12.567552) lifted 60 bodies 251 failed 96
+   t=24s base SIMD3<Float>(14.701937, 1.0, 14.521815) lifted 60 bodies 252 failed 214
+  tornado 25 s: tower voxels 1720481 -> 1153888, max lifted bodies 60, wind at core radius 50.650482 m/s
+  PASS tornado stripped voxels from the tower (566593)
+  PASS tornado lifted debris bodies (max 60)
+  meteors: impacts 8, in flight 0, tower voxels 1720481 -> 580954
+  PASS meteor shower: all 8 meteors impacted after the 2 s warning
+== T6 levels L1-L3 (stars, unlocks, UserDefaults)
+  PASS fresh profile: only L1 unlocked
+  L1 街角旧商厦定点倾倒 · Corner Mall Topple: load 149 ms, buildings ["派出所 Police Station", "银行支行 Bank Branch", "公寓楼 Apartment Block"], loadout c4 12 rpg 0 he 0 budget 12, weapons ["c4", "hammer"], limit 420.0 s, sector 0.0±20.0°
+  PASS L1: 3 protected buildings placed
+  PASS L1: spawn clear
+  PASS L1: intact start (demolition 0.0% collateral 0.0%)
+  PASS L1: explosive budget 12 -> 10 after 2 C4
+     outcome after 49.5 s: success(stars: 2); demolition 91.1% collateral ["L1_P2": 0, "L1_P1": 0, "L1_P3": 0] sector dev 148° stars 2 saved 2
+  PASS L1: cleared with 2 star(s), persisted to UserDefaults
+  PASS L2 unlocked after L1 cleared
+  L2 河畔双邻塔窄缝定向折断 · Riverside Twin Towers: load 108 ms, buildings ["双塔B Twin Tower B", "滨河酒店 Riverside Hotel", "滨河步道桥头 Promenade Pier", "地铁站 Metro Station"], loadout c4 12 rpg 3 he 0 budget 18, weapons ["c4", "hammer", "rpg"], limit 600.0 s, sector 270.0±15.0°
+  PASS L2: 4 protected buildings placed
+  PASS L2: spawn clear
+  PASS L2: intact start (demolition 0.0% collateral 0.0%)
+  PASS L2: explosive budget 18 -> 16 after 2 C4
+     outcome after 40.0 s: success(stars: 2); demolition 90.9% collateral ["L2_P4": 1, "L2_P1": 0, "L2_P2": 0, "L2_P3": 0] sector dev 50° stars 2 saved 2
+  PASS L2: cleared with 2 star(s), persisted to UserDefaults
+  PASS L3 unlocked after L2 cleared
+  L3 核芯金融塔多点时序爆破 · Core Financial Tower: load 98 ms, buildings ["证券交易所 Stock Exchange", "酒店塔 Hotel Tower", "地铁枢纽 Metro Hub", "医院附楼 Hospital Annex", "历史大厅 Heritage Hall"], loadout c4 16 rpg 3 he 2 budget 30, weapons ["c4", "laser", "nuke", "rpg"], limit 900.0 s, sector 135.0±12.0°
+  PASS L3: 5 protected buildings placed
+  PASS L3: spawn clear
+  PASS L3: intact start (demolition 0.0% collateral 0.0%)
+  PASS L3: explosive budget 30 -> 28 after 2 C4
+     outcome after 35.5 s: success(stars: 2); demolition 91.0% collateral ["L3_P4": 0, "L3_P5": 0, "L3_P2": 0, "L3_P1": 1, "L3_P3": 0] sector dev 69° stars 2 saved 2
+  PASS L3: cleared with 2 star(s), persisted to UserDefaults
+== T7 layered audio + speed of sound (AudioEngine pure helpers, verbatim)
+  source   3.4 m right: delay 0.010 s gain 0.759 pan +0.80
+  source  34.0 m right: delay 0.100 s gain 0.156 pan +0.80
+  source 170.0 m right: delay 0.500 s gain 0.034 pan +0.80
+  source 340.0 m right: delay 1.000 s gain 0.017 pan +0.80
+  PASS 340 m away -> 1.000 s delay (d / 340 m/s): 1.0
+  PASS inverse-distance gain near 1.0 far 0.029339854, left pan -0.8
+  PASS 8 mix layers (sub/crack/steel/glass/blast/water/electric/ui) routing
+  PASS heavy events add a sub-bass thump
+== T8 dual scene switch (10 cm demo <-> 1 m city)
+  city: grid 512x128x512 s=1.0 load 162 ms solid 504884 spawn SIMD3<Float>(200.5, 5.0, 172.5) tower none members none
+  PASS city grid 512x128x512 @ 1 m
+  PASS city: demolition-only systems are off
+  PASS city spawn clear
+  PASS back to the 10 cm tower (grid 256x320x256, 79 ms)
+FAILURES: 0

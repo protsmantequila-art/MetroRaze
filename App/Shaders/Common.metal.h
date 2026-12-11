@@ -1,10 +1,13 @@
 //
-//  Common.metal.h — MetroRaze v2.0 shared ray-march + look-dev library.
+//  Common.metal.h — MetroRaze v3.0 shared ray-march + look-dev library.
 //  Only inline functions and #defines (no program-scope variables), so it can be
 //  included by several .metal translation units.
 //
-//  Spec sources: /workspace/metro-raze-art/shader-lookdev.md (§1-§8),
-//                /workspace/metro-raze-review/v1-audit.md (P0-R1, P0-R2, P1-L1..L3, P2-R2/R3).
+//  v3.0: runtime grid (FrameUniforms.gridDims / gridInfo), all DDA math in grid units,
+//        3-level hierarchy (16^3 macro -> 4^3 coarse -> voxel), 6-bit material + 2-bit crack,
+//        GL-1 glass: 1 voxel = 1 pane aligned to the ground top, real transmission ray (HIGH),
+//        Fresnel-weighted rough reflection, no fake interiors / no mirror sun glint.
+//  Spec sources: /workspace/metro-raze-art/shader-lookdev.md, /workspace/metro-raze-review/v3-glass-and-spec.md.
 //
 #ifndef METRORAZE_COMMON_METAL_H
 #define METRORAZE_COMMON_METAL_H
@@ -20,10 +23,9 @@ using namespace metal;
 #define MR_FOG_TINT      float3(0.8714, 0.3916, 0.1384)
 #define MR_GLASS_TINT    float3(0.0762, 0.2122, 0.3231)
 #define MR_GLASS_DARK    float3(0.0048, 0.0116, 0.0194)
+#define MR_CURTAIN_TINT  float3(0.6038, 0.7991, 0.9301)
 #define MR_MULLION_COL   float3(0.0232, 0.0296, 0.0369)
-#define MR_SPANDREL_COL  float3(0.2131, 0.2198, 0.2265)
 #define MR_WARM_2700K    float3(1.000, 0.655, 0.342)
-#define MR_WARM_3600K    float3(1.000, 0.773, 0.529)
 #define MR_BRICK_COL     float3(0.3278, 0.0685, 0.0423)
 #define MR_MORTAR_COL    float3(0.4793, 0.4287, 0.3613)
 #define MR_CONCRETE_COL  float3(0.2664, 0.2747, 0.2831)
@@ -39,8 +41,9 @@ using namespace metal;
 #define MR_WATER_DEEP    float3(0.0044, 0.0423, 0.0844)
 #define MR_FOAM_COL      float3(0.8070, 0.9047, 0.8879)
 #define MR_SEABED_COL    float3(0.1559, 0.1946, 0.1441)
+#define MR_FIELD_GRASS   float3(0.1301, 0.1683, 0.0742)
+#define MR_FIELD_DIRT    float3(0.2232, 0.1714, 0.1144)
 #define MR_GLASS_F0      0.08
-#define MR_GROUND_TOP    5.0
 
 // ---------------------------------------------------------------------------
 // §1 Hashes / noise
@@ -65,8 +68,10 @@ inline float mr_vnoise(float2 p) {
     float d = mr_hash21(i + float2(1.0, 1.0));
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-inline float2 mr_face_uv(float3 p, float3 n) {
-    return float2(fabs(n.x) > 0.5 ? p.z : p.x, p.y - float(MR_GROUND_Y));
+// GL-1: facade UVs are measured from the GROUND TOP (city 5.0 m, demolition field 1.0 m),
+// so a 1 m pane / 3 m storey pattern starts exactly on a voxel boundary.
+inline float2 mr_face_uv(float3 p, float3 n, float groundTop) {
+    return float2(fabs(n.x) > 0.5 ? p.z : p.x, p.y - groundTop);
 }
 inline float mr_aa_width(float t, float pixelAngle) { return max(t * pixelAngle, 1e-3); }
 inline float mr_line_mask(float d, float w, float aa) {
@@ -75,6 +80,8 @@ inline float mr_line_mask(float d, float w, float aa) {
 inline float mr_schlick(float cosT, float F0) {
     return F0 + (1.0 - F0) * pow(1.0 - saturate(cosT), 5.0);
 }
+inline float mr_voxel_size(constant FrameUniforms &u) { return max(u.gridDims.w, 0.01); }
+inline bool mr_is_demo(constant FrameUniforms &u) { return u.gridInfo.z > 0.5; }
 
 // ---------------------------------------------------------------------------
 // Sky (6-stop palette ramp + Mie halo + sun disc) and golden-hour fog (§1, §4.4)
@@ -120,26 +127,40 @@ inline float3 mr_hemi(float3 n, constant FrameUniforms &u) {
 }
 
 // ---------------------------------------------------------------------------
-// Voxel access
+// Voxel access (grid units). Raw byte: low 6 bits = material, high 2 bits = crack level.
 // ---------------------------------------------------------------------------
-inline bool mr_inside_world(int3 c) {
-    return c.x >= 0 && c.y >= 0 && c.z >= 0 &&
-           c.x < MR_WORLD_X && c.y < MR_WORLD_Y && c.z < MR_WORLD_Z;
+inline int3 mr_dims(constant FrameUniforms &u) {
+    return int3(int(u.gridDims.x), int(u.gridDims.y), int(u.gridDims.z));
 }
-inline uint mr_mat_at(texture3d<uint, access::sample> voxels, int3 c) {
-    if (!mr_inside_world(c)) return uint(MR_MAT_AIR);
+inline bool mr_inside_grid(int3 c, int3 dims) {
+    return c.x >= 0 && c.y >= 0 && c.z >= 0 && c.x < dims.x && c.y < dims.y && c.z < dims.z;
+}
+inline uint mr_raw_at(texture3d<uint, access::sample> voxels, int3 c, int3 dims) {
+    if (!mr_inside_grid(c, dims)) return 0u;
     return voxels.read(uint3(c)).r;
 }
-inline bool mr_solid(texture3d<uint, access::sample> voxels, int3 c) {
-    return mr_mat_at(voxels, c) != uint(MR_MAT_AIR);
+inline uint mr_mat_at(texture3d<uint, access::sample> voxels, int3 c, constant FrameUniforms &u) {
+    return mr_raw_at(voxels, c, mr_dims(u)) & MR_MAT_MASK;
 }
-// 2D water mask: 0 = land, > 0 = water (value = shore distance / 64 m). Outside the grid is open bay.
-inline float mr_water_mask(texture2d<float, access::sample> waterTex, float2 xz) {
+inline bool mr_solid(texture3d<uint, access::sample> voxels, int3 c, constant FrameUniforms &u) {
+    return mr_mat_at(voxels, c, u) != uint(MR_MAT_AIR);
+}
+inline bool mr_is_pane_glass(uint m) {
+    return m == uint(MR_MAT_GLASS) || m == uint(MR_MAT_GLASS_CURTAIN);
+}
+inline bool mr_is_glass(uint m) {
+    return mr_is_pane_glass(m) || m == uint(MR_MAT_GLASS_PLAIN);
+}
+// 2D water mask (city only): 0 = land, > 0 = water (value = shore distance / 64 m). Outside = open bay.
+inline float mr_water_mask(texture2d<float, access::sample> waterTex, float2 xz, constant FrameUniforms &u) {
+    float s = mr_voxel_size(u);
+    float2 g = xz / s;
     float2 lo = float2(0.0);
-    float2 hi = float2(float(MR_WORLD_X) - 0.5, float(MR_WORLD_Z) - 0.5);
-    float2 cl = clamp(xz, lo, hi);
-    float m = waterTex.read(uint2(cl)).r;
-    float outside = length(xz - cl);
+    float2 hi = float2(u.gridDims.x - 0.5, u.gridDims.z - 0.5);
+    float2 cl = clamp(g, lo, hi);
+    uint2 tc = uint2(min(cl, float2(float(waterTex.get_width()) - 1.0, float(waterTex.get_height()) - 1.0)));
+    float m = waterTex.read(tc).r;
+    float outside = length(g - cl) * s;
     if (outside > 0.0) {
         float shore = (m > 0.0 ? m * 64.0 : 0.0) + outside;
         return clamp(shore / 64.0, 1.0 / 255.0, 1.0);
@@ -149,10 +170,12 @@ inline float mr_water_mask(texture2d<float, access::sample> waterTex, float2 xz)
 
 struct RayHit {
     bool hit;
-    float t;
-    float3 pos;
+    float t;          // metres
+    float3 pos;       // metres
+    float3 gpos;      // grid units (pos / voxel size)
     float3 normal;
-    uint material;
+    uint material;    // raw & 63
+    uint crack;       // raw >> 6
     int3 cell;
     uint steps;
 };
@@ -163,39 +186,49 @@ inline float3 mr_exit_normal(float3 ex, int3 stepv) {
     return float3(0.0, 0.0, -float(stepv.z));
 }
 
-// Two-level DDA (coarse 4^3 bricks + fine voxels).
-//  * P0-R1: slab-intersect the world AABB first and start at the grid entry, so cameras
-//    outside / above the grid (fighter at any altitude) never lose the city.
-//  * P0-R2: when an empty brick is skipped, the normal is set from the brick EXIT axis,
-//    so the first voxel hit after a skip gets the correct face normal (no 8 m light blocks).
-//  * Ground layer (y <= MR_GROUND_Y) is excluded from coarse occupancy; rays that dip below
-//    y = 5.0 inside an empty brick are advanced to that plane and stepped finely (P1-S6).
+// Three-level DDA (macro 16^3 -> coarse 4^3 -> voxel), all in GRID units, runtime dims.
+//  * slab entry into the grid AABB (cameras outside / above the grid never lose the scene);
+//  * an empty macro region or brick is skipped in one step and the normal is taken from the
+//    exit axis (first voxel after a skip gets the correct face normal);
+//  * the ground layer (y < groundTop) is excluded from the occupancy pyramid; rays that dip
+//    below the ground top inside an empty region descend to that plane and then step finely.
 inline RayHit mr_trace_voxels(
-    float3 origin,
+    float3 originM,
     float3 dir,
-    float maxDist,
+    float maxDistM,
     uint maxSteps,
     texture3d<uint, access::sample> voxels,
     texture3d<uint, access::sample> coarse,
+    texture3d<uint, access::sample> macro,
+    constant FrameUniforms &u,
     bool skipSolidStart)
 {
+    float s = mr_voxel_size(u);
+    float invS = 1.0 / s;
+    int3 dims = mr_dims(u);
+    float gT = u.gridInfo.x * invS;                 // ground top in grid units
+    int gY = int(floor(gT + 0.5)) - 1;              // top ground voxel row
+
     RayHit h;
     h.hit = false;
-    h.t = maxDist;
-    h.pos = origin + dir * maxDist;
+    h.t = maxDistM;
+    h.pos = originM + dir * maxDistM;
+    h.gpos = h.pos * invS;
     h.normal = float3(0.0, 1.0, 0.0);
     h.material = uint(MR_MAT_AIR);
+    h.crack = 0u;
     h.cell = int3(0);
     h.steps = 0u;
 
+    float3 origin = originM * invS;
+    float maxDist = maxDistM * invS;
     float3 rd = dir;
     rd.x = fabs(rd.x) < 1e-6 ? 1e-6 : rd.x;
     rd.y = fabs(rd.y) < 1e-6 ? 1e-6 : rd.y;
     rd.z = fabs(rd.z) < 1e-6 ? 1e-6 : rd.z;
     float3 inv = 1.0 / rd;
-    float3 worldMax = float3(float(MR_WORLD_X), float(MR_WORLD_Y), float(MR_WORLD_Z));
+    float3 worldMax = float3(dims);
 
-    // --- slab entry (P0-R1)
     float3 t0 = (float3(0.0) - origin) * inv;
     float3 t1 = (worldMax - origin) * inv;
     float3 tmin3 = min(t0, t1);
@@ -211,13 +244,12 @@ inline RayHit mr_trace_voxels(
     float3 normal = float3(0.0, 1.0, 0.0);
     bool startInside = tEnter <= 0.0;
     if (!startInside) {
-        // entry face normal
         if (tmin3.x >= tmin3.y && tmin3.x >= tmin3.z) normal = float3(-float(stepv.x), 0.0, 0.0);
         else if (tmin3.y >= tmin3.z) normal = float3(0.0, -float(stepv.y), 0.0);
         else normal = float3(0.0, 0.0, -float(stepv.z));
     }
     float3 p = origin + rd * (t + 1e-4);
-    int3 cell = clamp(int3(floor(p)), int3(0), int3(MR_WORLD_X - 1, MR_WORLD_Y - 1, MR_WORLD_Z - 1));
+    int3 cell = clamp(int3(floor(p)), int3(0), dims - 1);
     float3 stepPos = float3(rd.x > 0.0 ? 1.0 : 0.0, rd.y > 0.0 ? 1.0 : 0.0, rd.z > 0.0 ? 1.0 : 0.0);
     float3 tMax = (float3(cell) + stepPos - origin) * inv;
     bool first = true;
@@ -225,51 +257,58 @@ inline RayHit mr_trace_voxels(
 
     for (uint i = 0u; i < maxSteps; ++i) {
         h.steps = i;
-        if (t > tExit || !mr_inside_world(cell)) break;
-        int3 brick = cell / MR_BRICK;
-        uint occ = coarse.read(uint3(brick)).r;
-        if (occ == 0u && !first) {
-            float3 bmin = float3(brick * MR_BRICK);
-            float3 bmax = bmin + float(MR_BRICK);
-            float3 ex = (select(bmin, bmax, rd > 0.0) - origin) * inv;
-            float exitT = min(min(ex.x, ex.y), ex.z);
-            float yA = origin.y + rd.y * t;
-            float yB = origin.y + rd.y * exitT;
-            if (min(yA, yB) >= MR_GROUND_TOP) {
-                // skip the whole empty brick; normal from the exit axis (P0-R2)
-                normal = mr_exit_normal(ex, stepv);
-                t = exitT;
-                float3 q = origin + rd * (t + 1e-3);
-                cell = int3(floor(q));
-                // force the cell onto the far side of the exit plane (robust against float error)
-                if (normal.x != 0.0) cell.x = stepv.x > 0 ? int(bmax.x) : int(bmin.x) - 1;
-                else if (normal.y != 0.0) cell.y = stepv.y > 0 ? int(bmax.y) : int(bmin.y) - 1;
-                else cell.z = stepv.z > 0 ? int(bmax.z) : int(bmin.z) - 1;
-                tMax = (float3(cell) + stepPos - origin) * inv;
-                continue;
-            } else if (yA > MR_GROUND_TOP + 1e-3 && rd.y < 0.0) {
-                // descend to the ground plane inside this brick, then step finely
-                float tp = (MR_GROUND_TOP - origin.y) / rd.y;
-                normal = float3(0.0, 1.0, 0.0);
-                t = tp;
-                float3 q = origin + rd * (t + 1e-3);
-                cell = int3(int(floor(q.x)), MR_GROUND_Y, int(floor(q.z)));
-                tMax = (float3(cell) + stepPos - origin) * inv;
-                continue;
+        if (t > tExit || !mr_inside_grid(cell, dims)) break;
+        if (!first) {
+            int size = 0;
+            uint mocc = macro.read(uint3(cell / MR_MACRO)).r;
+            if (mocc == 0u) {
+                size = MR_MACRO;
+            } else {
+                uint occ = coarse.read(uint3(cell / MR_BRICK)).r;
+                if (occ == 0u) size = MR_BRICK;
+            }
+            if (size > 0) {
+                float3 bmin = float3((cell / size) * size);
+                float3 bmax = bmin + float(size);
+                float3 ex = (select(bmin, bmax, rd > 0.0) - origin) * inv;
+                float exitT = min(min(ex.x, ex.y), ex.z);
+                float yA = origin.y + rd.y * t;
+                float yB = origin.y + rd.y * exitT;
+                if (min(yA, yB) >= gT) {
+                    normal = mr_exit_normal(ex, stepv);
+                    t = exitT;
+                    float3 q = origin + rd * (t + 1e-3);
+                    cell = int3(floor(q));
+                    if (normal.x != 0.0) cell.x = stepv.x > 0 ? int(bmax.x) : int(bmin.x) - 1;
+                    else if (normal.y != 0.0) cell.y = stepv.y > 0 ? int(bmax.y) : int(bmin.y) - 1;
+                    else cell.z = stepv.z > 0 ? int(bmax.z) : int(bmin.z) - 1;
+                    tMax = (float3(cell) + stepPos - origin) * inv;
+                    continue;
+                } else if (yA > gT + 1e-3 && rd.y < 0.0) {
+                    float tp = (gT - origin.y) / rd.y;
+                    normal = float3(0.0, 1.0, 0.0);
+                    t = tp;
+                    float3 q = origin + rd * (t + 1e-3);
+                    cell = int3(int(floor(q.x)), gY, int(floor(q.z)));
+                    tMax = (float3(cell) + stepPos - origin) * inv;
+                    continue;
+                }
             }
         }
-        uint mat = mr_mat_at(voxels, cell);
+        uint raw = mr_raw_at(voxels, cell, dims);
+        uint mat = raw & MR_MAT_MASK;
         if (mat != uint(MR_MAT_AIR) && !(first && skipFirst)) {
             h.hit = true;
-            h.t = t;
-            h.pos = origin + rd * t;
+            h.t = t * s;
+            h.gpos = origin + rd * t;
+            h.pos = h.gpos * s;
             h.normal = normal;
             h.material = mat;
+            h.crack = raw >> MR_CRACK_SHIFT;
             h.cell = cell;
             return h;
         }
         first = false;
-        // fine DDA step
         if (tMax.x < tMax.y && tMax.x < tMax.z) {
             t = tMax.x; tMax.x += tDelta.x; cell.x += stepv.x;
             normal = float3(-float(stepv.x), 0.0, 0.0);
@@ -281,8 +320,9 @@ inline RayHit mr_trace_voxels(
             normal = float3(0.0, 0.0, -float(stepv.z));
         }
     }
-    h.t = min(t, maxDist);
-    h.pos = origin + rd * h.t;
+    h.t = min(t * s, maxDistM);
+    h.pos = originM + dir * h.t;
+    h.gpos = h.pos * invS;
     return h;
 }
 
@@ -310,108 +350,132 @@ inline float3 mr_voxel_jitter(float3 albedo, int3 voxel, float amp, bool high) {
 }
 
 // ---------------------------------------------------------------------------
-// §2 Glass curtain wall (window grid, lit rooms, curtains, Fresnel)
+// Crack overlay (voxel high 2 bits) — thin dark fissures + pulverised dust tint.
 // ---------------------------------------------------------------------------
-inline float3 mr_shade_glass(RayHit h, float3 rd, float3 skyRefl, float shadow, constant FrameUniforms &u) {
+inline float mr_crack_mask(RayHit h, float aa) {
+    if (h.crack == 0u) return 0.0;
     float3 n = h.normal;
-    float3 v = -rd;
-    bool high = u.lookParams.w > 0.5;
-    float dusk = u.shake.w;
-    float2 uv = mr_face_uv(h.pos, n);
-    float2 cellc = float2(uv.x / 1.5, uv.y / 3.0);
-    float2 id = floor(cellc);
-    float2 loc = fract(cellc);
-    float tower = mr_hash21(floor(h.pos.xz / 24.0));
-    float axis = fabs(n.x) > 0.5 ? 17.0 : 31.0;
-    float aa = mr_aa_width(h.t, u.lookParams.x);
-    float detail = 1.0 - smoothstep(140.0, 260.0, h.t);
-    float mull = max(mr_line_mask(loc.x * 1.5, 0.12, aa), mr_line_mask((loc.x - 1.0) * 1.5, 0.12, aa));
-    float spand = 1.0 - smoothstep(0.35 / 3.0 - aa / 3.0, 0.35 / 3.0 + aa / 3.0, loc.y);
-    float frame = saturate(max(mull, spand));
-
-    float rh = mr_hash31(float3(id, axis + tower * 7.0));
-    float dk = smoothstep(0.1, 0.9, dusk);
-    float litP = mix(0.35, 0.45, tower) * dk + 0.08 * (1.0 - dk);
-    float lit = step(rh, litP);
-    float kelvin = mr_hash31(float3(id.y, id.x, 91.7 + axis));
-    float3 roomCol = mix(MR_WARM_2700K, MR_WARM_3600K, kelvin);
-    float curtain = high ? step(mr_hash31(float3(id, 5.3 + axis)), 0.35) : 0.0;
-    float curtainFrac = mix(0.25, 0.7, mr_hash31(float3(id, 8.1)));
-    float curtainMask = curtain * smoothstep(1.0 - curtainFrac - 0.03, 1.0 - curtainFrac + 0.03, loc.y);
-    float interior = mix(1.0, 0.45, smoothstep(0.15, 0.95, 1.0 - loc.y));
-    float edgeFade = smoothstep(0.0, 0.18, min(loc.x, 1.0 - loc.x)) * smoothstep(0.0, 0.10, loc.y);
-    float3 litCol = roomCol * interior * edgeFade * mix(1.0, 0.35, curtainMask) * 1.6;
-    litCol *= mix(0.65, 1.0, mr_hash31(float3(id, 2.2)));
-
-    float F = mr_schlick(dot(n, v), MR_GLASS_F0);
-    float3 base = mix(MR_GLASS_DARK, MR_GLASS_TINT * 0.35, 0.5 + 0.5 * mr_hash31(float3(id, 3.7)));
-    float3 col = mix(base, skyRefl, F) + skyRefl * 0.04;
-    col = mix(col, litCol, lit * (1.0 - frame));
-    if (high) {
-        float3 hv = normalize(u.sunDir.xyz + v);
-        col += u.sunColor.xyz * u.sunDir.w * pow(saturate(dot(n, hv)), 600.0) * 0.8 * F * shadow;
-    }
-    float sunLam = saturate(dot(n, u.sunDir.xyz));
-    float3 frameCol = mix(MR_MULLION_COL, MR_SPANDREL_COL, step(0.5, spand));
-    float3 frameLit = frameCol * (mr_hemi(n, u) + u.sunColor.xyz * u.sunDir.w * sunLam * shadow * 0.35);
-    col = mix(col, frameLit, frame * detail);
-    float3 avg = mix(base, skyRefl, F) + litCol * lit * 0.5;
-    return mix(avg, col, detail);
+    float2 q = fabs(n.x) > 0.5 ? h.gpos.zy : (fabs(n.y) > 0.5 ? h.gpos.xz : h.gpos.xy);
+    float lvl = float(h.crack);
+    float w = mr_vnoise(q * 1.7 + float2(float(h.cell.x), float(h.cell.z)) * 0.13);
+    float w2 = mr_vnoise(q * 3.9 + 7.7);
+    float line1 = 1.0 - smoothstep(0.0, 0.035 + aa * 0.2, fabs(w - 0.5));
+    float line2 = (lvl > 1.5) ? 1.0 - smoothstep(0.0, 0.03 + aa * 0.2, fabs(w2 - 0.5)) : 0.0;
+    return saturate(line1 + line2) * saturate(lvl / 3.0 + 0.34);
 }
 
-// §3.2 red brick running bond
+// ---------------------------------------------------------------------------
+// §2 GL-1 glass. City glass (id 4): 1 voxel = 1 pane, voxel-edge mullions only.
+// Curtain glass (id 34, 10 cm): frames are real voxels, so no painted lines at all.
+// Colour = Fresnel-weighted ROUGH reflection + (1-F) * tinted real transmission.
+// No fake interiors, no mirror sun glint.
+// ---------------------------------------------------------------------------
+inline float3 mr_shade_glass(RayHit h, float3 rd, float3 refl, float3 trans, float shadow, constant FrameUniforms &u) {
+    float3 n = h.normal;
+    float3 v = -rd;
+    float aa = mr_aa_width(h.t, u.lookParams.x) / mr_voxel_size(u);
+    float F = mr_schlick(dot(n, v), MR_GLASS_F0);
+    float paneVar = mr_hash31(float3(h.cell) * 0.73 + 1.7);
+    float3 tint = (h.material == uint(MR_MAT_GLASS_CURTAIN)) ? MR_CURTAIN_TINT * 0.55 : mix(MR_GLASS_TINT, MR_GLASS_TINT * 1.35, paneVar);
+    float3 col = refl * (F * 0.6 + 0.05) + trans * tint * (1.0 - F);
+    // broad (rough) sun lobe, NOT a mirror glint
+    float3 hv = normalize(u.sunDir.xyz + v);
+    float lobe = pow(saturate(dot(n, hv)), 48.0) * 0.18;
+    col += u.sunColor.xyz * u.sunDir.w * lobe * F * shadow;
+    if (h.material == uint(MR_MAT_GLASS) && u.gridInfo.w > 0.5) {
+        // voxel-edge mullion: pane boundaries are voxel boundaries (aligned with the ground top)
+        float3 f = fract(h.gpos);
+        float2 q = fabs(n.x) > 0.5 ? f.zy : (fabs(n.y) > 0.5 ? f.xz : f.xy);
+        float2 e = min(q, 1.0 - q);
+        float mull = 1.0 - smoothstep(0.035, 0.035 + aa, min(e.x, e.y));
+        float fade = 1.0 - smoothstep(150.0, 300.0, h.t);
+        float3 frameLit = MR_MULLION_COL * (mr_hemi(n, u) + u.sunColor.xyz * u.sunDir.w * saturate(dot(n, u.sunDir.xyz)) * shadow * 0.4);
+        col = mix(col, frameLit, mull * fade);
+    }
+    return col;
+}
+// GL-8 plain glass (vehicle windows, shelters): Fresnel sky + dark tint, nothing else.
+inline float3 mr_shade_glass_plain(RayHit h, float3 rd, float3 skyR, constant FrameUniforms &u) {
+    float F = mr_schlick(dot(h.normal, -rd), 0.06);
+    float3 base = MR_GLASS_DARK * (0.8 + 0.4 * mr_hash31(float3(h.cell)));
+    return mix(base, skyR * 0.85, F) + skyR * 0.03;
+}
+
+// §3.2 brick running bond (city 0.5 x 0.25 m; demolition field real 0.2 x 0.1 m bricks)
 inline float3 mr_shade_brick(RayHit h, constant FrameUniforms &u, thread float &aoBoost) {
-    float2 uv = mr_face_uv(h.pos, h.normal);
-    float2 b = float2(uv.x / 0.5, uv.y / 0.25);
+    bool demo = mr_is_demo(u);
+    float2 uv = mr_face_uv(h.pos, h.normal, u.gridInfo.x);
+    float2 bs = demo ? float2(0.2, 0.1) : float2(0.5, 0.25);
+    float2 b = uv / bs;
     float row = floor(b.y);
     b.x += 0.5 * fmod(fabs(row), 2.0);
     float2 cellId = floor(b);
     float2 fr = fract(b);
     float aa = mr_aa_width(h.t, u.lookParams.x);
-    float2 mw = float2(0.04 / 0.5, 0.04 / 0.25);
-    float2 aw = float2(aa / 0.5, aa / 0.25);
+    float mwm = demo ? 0.012 : 0.04;
+    float2 mw = float2(mwm) / bs;
+    float2 aw = float2(aa) / bs;
     float mx = 1.0 - smoothstep(mw.x - aw.x, mw.x + aw.x, min(fr.x, 1.0 - fr.x));
     float my = 1.0 - smoothstep(mw.y - aw.y, mw.y + aw.y, min(fr.y, 1.0 - fr.y));
-    float mortar = saturate(max(mx, my)) * (1.0 - smoothstep(120.0, 220.0, h.t) * 0.7);
-    if (fabs(h.normal.y) > 0.5) mortar *= 0.3;   // roofs / sills: mostly brick tone
+    float mortar = saturate(max(mx, my)) * (1.0 - smoothstep(60.0, 220.0, h.t) * 0.7);
+    if (fabs(h.normal.y) > 0.5) mortar *= 0.3;
     float3 brick = MR_BRICK_COL * (0.88 + 0.24 * mr_hash31(float3(cellId, h.normal.x * 3.0 + h.normal.z * 5.0)));
     brick = mr_voxel_jitter(brick, h.cell, 0.07, u.lookParams.w > 0.5);
     aoBoost = mortar * 0.12;
     return mix(brick, MR_MORTAR_COL, mortar);
 }
 
-// §3.3 concrete / viaduct pier: precast joints, tie holes, streaks
-inline float3 mr_shade_concrete(RayHit h, uint mat, constant FrameUniforms &u) {
-    float2 uv = mr_face_uv(h.pos, h.normal);
+// §3.3 concrete / viaduct / tower core: formwork joints, tie holes, streaks
+inline float3 mr_shade_concrete(RayHit h, uint mat, float3 base0, constant FrameUniforms &u) {
+    bool demo = mr_is_demo(u);
+    float2 uv = mr_face_uv(h.pos, h.normal, u.gridInfo.x);
     if (fabs(h.normal.y) > 0.5) uv = h.pos.xz;
     float aa = mr_aa_width(h.t, u.lookParams.x);
-    float2 pf = fract(uv / 3.0) * 3.0;
-    float joint = max(mr_line_mask(pf.x, 0.05, aa), mr_line_mask(pf.y, 0.05, aa));
-    joint = max(joint, max(mr_line_mask(pf.x - 3.0, 0.05, aa), mr_line_mask(pf.y - 3.0, 0.05, aa)));
+    float P = demo ? 1.2 : 3.0;
+    float jw = demo ? 0.012 : 0.05;
+    float2 pf = fract(uv / P) * P;
+    float joint = max(mr_line_mask(pf.x, jw, aa), mr_line_mask(pf.y, jw, aa));
+    joint = max(joint, max(mr_line_mask(pf.x - P, jw, aa), mr_line_mask(pf.y - P, jw, aa)));
     float tie = 0.0;
     if (u.lookParams.w > 0.5) {
-        float2 hole = fract(uv / 1.5) - 0.5;
-        tie = (1.0 - smoothstep(0.045 - aa, 0.045 + aa, length(hole * 1.5))) *
-              step(0.5, mr_hash31(float3(floor(uv / 1.5), 4.4)) + 0.4);
+        float tp = P * 0.5;
+        float2 hole = fract(uv / tp) - 0.5;
+        float hr = demo ? 0.03 : 0.045;
+        tie = (1.0 - smoothstep(hr - aa, hr + aa, length(hole * tp))) *
+              step(0.5, mr_hash31(float3(floor(uv / tp), 4.4)) + 0.4);
     }
-    float3 base = (mat == uint(MR_MAT_VIADUCT)) ? MR_PIER_COL : MR_CONCRETE_COL;
-    base *= 0.94 + 0.12 * mr_vnoise(uv * 1.7 + float2(float(h.cell.x), float(h.cell.z)) * 0.37);
-    if (mat == uint(MR_MAT_VIADUCT)) {
+    float3 base = (mat == uint(MR_MAT_VIADUCT)) ? MR_PIER_COL : base0;
+    float ns = demo ? 6.0 : 1.7;
+    base *= 0.94 + 0.12 * mr_vnoise(uv * ns + float2(float(h.cell.x), float(h.cell.z)) * 0.037);
+    if (mat == uint(MR_MAT_VIADUCT) || mat == uint(MR_MAT_CONC_SKIN)) {
         float streak = mr_vnoise(float2(uv.x * 3.0, uv.y * 0.15));
-        base = mix(base, MR_STAIN_COL, smoothstep(0.55, 0.9, streak) * 0.45);
+        base = mix(base, MR_STAIN_COL, smoothstep(0.6, 0.92, streak) * 0.35);
+    }
+    if (mat == uint(MR_MAT_RUBBLE)) {
+        base *= 0.75 + 0.5 * mr_hash31(floor(h.gpos * 0.5));
+        joint = 0.0; tie = 0.0;
     }
     base = mr_voxel_jitter(base, h.cell, 0.042, u.lookParams.w > 0.5);
     base *= 1.0 - 0.45 * joint - 0.55 * tie;
     return base;
 }
 
-// §3.4 warm-grey office facade with window bands
+// wood floor / furniture / planks: grain along the longest local axis
+inline float3 mr_shade_wood(RayHit h, float3 base, constant FrameUniforms &u) {
+    float2 uv = fabs(h.normal.y) > 0.5 ? h.pos.xz : mr_face_uv(h.pos, h.normal, u.gridInfo.x);
+    float plank = floor(uv.y / 0.1);
+    float grain = mr_vnoise(float2(uv.x * 2.0, uv.y * 40.0 + plank * 3.1));
+    float3 c = base * (0.82 + 0.3 * grain) * (0.9 + 0.2 * mr_hash21(float2(plank, floor(uv.x / 0.8))));
+    return mr_voxel_jitter(c, h.cell, 0.05, false);
+}
+
+// §3.4 warm-grey office facade with window bands (city only)
 inline float3 mr_shade_office(RayHit h, float3 rd, float3 skyRefl, constant FrameUniforms &u, thread float3 &emis) {
     emis = float3(0.0);
     if (fabs(h.normal.y) > 0.5) {
         return mr_voxel_jitter(MR_OFFICE_COL * 0.9, h.cell, 0.04, false);
     }
-    float2 uv = mr_face_uv(h.pos, h.normal);
+    float2 uv = mr_face_uv(h.pos, h.normal, u.gridInfo.x);
     float fl = fract(uv.y / 4.0) * 4.0;
     float bandMask = smoothstep(0.95, 1.0, fl) * (1.0 - smoothstep(2.8, 2.85, fl));
     float px = fract(uv.x / 4.0) * 4.0;
@@ -424,6 +488,22 @@ inline float3 mr_shade_office(RayHit h, float3 rd, float3 skyRefl, constant Fram
     float lit = step(mr_hash31(float3(floor(uv.x / 2.0), floor(uv.y / 4.0), 9.0 + h.normal.x * 3.0)), 0.30 * u.shake.w);
     emis = lit * win * MR_WARM_2700K * 0.9;
     return mix(wall, glass, win);
+}
+
+// demolition-field apron paving (0.1 m voxels, 1.0 m slabs) and the analytic field outside the grid
+inline float3 mr_shade_paving(float3 p, float t, float3 base, constant FrameUniforms &u) {
+    float aa = mr_aa_width(t, u.lookParams.x);
+    float2 sf = fract(p.xz / 1.0);
+    float joint = max(mr_line_mask(sf.x, 0.015, aa), mr_line_mask(sf.y, 0.015, aa));
+    joint = max(joint, max(mr_line_mask(sf.x - 1.0, 0.015, aa), mr_line_mask(sf.y - 1.0, 0.015, aa)));
+    float3 c = base * (0.9 + 0.2 * mr_hash21(floor(p.xz))) * (0.95 + 0.1 * mr_vnoise(p.xz * 4.0));
+    return c * (1.0 - 0.35 * joint);
+}
+inline float3 mr_shade_field(float3 p, float t, constant FrameUniforms &u) {
+    float n = mr_vnoise(p.xz * 0.15) * 0.6 + mr_vnoise(p.xz * 0.9) * 0.4;
+    float3 c = mix(MR_FIELD_GRASS, MR_FIELD_DIRT, smoothstep(0.45, 0.75, n));
+    float tracks = mr_line_mask(fract(p.x / 7.0) * 7.0 - 3.5, 0.5, mr_aa_width(t, u.lookParams.x)) * 0.25;
+    return c * (0.9 + 0.2 * mr_hash21(floor(p.xz * 2.0))) * (1.0 - tracks);
 }
 
 // §3.5 road table (rect = xMin, zMin, xMaxExcl, zMaxExcl; axis 1 = runs along Z)
@@ -517,7 +597,7 @@ inline float3 mr_shade_ground(RayHit h, uint mat, constant FrameUniforms &u, tex
         float edgeD = min(min(lf.x, 1.0 - lf.x), min(lf.y, 1.0 - lf.y));
         int3 nb = h.cell + int3(lf.x < 0.5 ? -1 : 1, 0, 0);
         int3 nb2 = h.cell + int3(0, 0, lf.y < 0.5 ? -1 : 1);
-        bool curb = (ri < 0) && (mr_mat_at(voxels, nb) == uint(MR_MAT_SIDEWALK) || mr_mat_at(voxels, nb2) == uint(MR_MAT_SIDEWALK));
+        bool curb = (ri < 0) && (mr_mat_at(voxels, nb, u) == uint(MR_MAT_SIDEWALK) || mr_mat_at(voxels, nb2, u) == uint(MR_MAT_SIDEWALK));
         col *= 1.0 - 0.45 * (curb ? (1.0 - smoothstep(0.0, 0.06 + aa, edgeD)) : 0.0);
     } else {
         col = mr_voxel_jitter(MR_SIDEWALK_COL, h.cell, 0.04, high) * (0.95 + 0.1 * mr_vnoise(xz * 3.0));
@@ -536,25 +616,25 @@ inline float3 mr_shade_ground(RayHit h, uint mat, constant FrameUniforms &u, tex
 }
 
 // ---------------------------------------------------------------------------
-// §4.1 micro-bevel, §4.2 smooth corner AO, §4.3 contact shadow
+// §4.1 micro-bevel, §4.2 smooth corner AO, §4.3 contact shadow (grid units)
 // ---------------------------------------------------------------------------
 inline void mr_face_tangents(float3 n, thread int3 &ta, thread int3 &tb) {
     if (fabs(n.x) > 0.5) { ta = int3(0, 1, 0); tb = int3(0, 0, 1); }
     else if (fabs(n.y) > 0.5) { ta = int3(1, 0, 0); tb = int3(0, 0, 1); }
     else { ta = int3(1, 0, 0); tb = int3(0, 1, 0); }
 }
-inline float3 mr_bevel_normal(RayHit h, texture3d<uint, access::sample> voxels, float pixelAngle, thread float &edgeW) {
+inline float3 mr_bevel_normal(RayHit h, texture3d<uint, access::sample> voxels, constant FrameUniforms &u, thread float &edgeW) {
     float3 n = h.normal;
-    float3 uvw = fract(h.pos);
+    float3 uvw = fract(h.gpos);
     int3 ta; int3 tb;
     mr_face_tangents(n, ta, tb);
     float2 p = float2(dot(uvw, float3(ta)), dot(uvw, float3(tb)));
     float2 d = min(p, 1.0 - p);
     int sx = p.x < 0.5 ? -1 : 1;
     int sy = p.y < 0.5 ? -1 : 1;
-    float aa = max(0.06, mr_aa_width(h.t, pixelAngle));
-    bool ea = !mr_solid(voxels, h.cell + ta * sx);
-    bool eb = !mr_solid(voxels, h.cell + tb * sy);
+    float aa = max(0.06, mr_aa_width(h.t, u.lookParams.x) / mr_voxel_size(u));
+    bool ea = !mr_solid(voxels, h.cell + ta * sx, u);
+    bool eb = !mr_solid(voxels, h.cell + tb * sy, u);
     float wa = ea ? saturate(1.0 - d.x / aa) : 0.0;
     float wb = eb ? saturate(1.0 - d.y / aa) : 0.0;
     edgeW = wa + wb;
@@ -566,20 +646,20 @@ inline float mr_corner_ao(bool s1, bool s2, bool c) {
 }
 inline float mr_voxel_ao(RayHit h, texture3d<uint, access::sample> voxels, constant FrameUniforms &u) {
     float3 n = h.normal;
-    float3 uvw = fract(h.pos);
+    float3 uvw = fract(h.gpos);
     int3 ta; int3 tb;
     mr_face_tangents(n, ta, tb);
     float2 q = float2(dot(uvw, float3(ta)), dot(uvw, float3(tb)));
     int3 b = h.cell + int3(n);
     bool high = u.lookParams.w > 0.5;
-    bool e_n = mr_solid(voxels, b - tb);
-    bool e_s = mr_solid(voxels, b + tb);
-    bool e_w = mr_solid(voxels, b - ta);
-    bool e_e = mr_solid(voxels, b + ta);
-    bool c_nw = high ? mr_solid(voxels, b - ta - tb) : false;
-    bool c_ne = high ? mr_solid(voxels, b + ta - tb) : false;
-    bool c_sw = high ? mr_solid(voxels, b - ta + tb) : false;
-    bool c_se = high ? mr_solid(voxels, b + ta + tb) : false;
+    bool e_n = mr_solid(voxels, b - tb, u);
+    bool e_s = mr_solid(voxels, b + tb, u);
+    bool e_w = mr_solid(voxels, b - ta, u);
+    bool e_e = mr_solid(voxels, b + ta, u);
+    bool c_nw = high ? mr_solid(voxels, b - ta - tb, u) : false;
+    bool c_ne = high ? mr_solid(voxels, b + ta - tb, u) : false;
+    bool c_sw = high ? mr_solid(voxels, b - ta + tb, u) : false;
+    bool c_se = high ? mr_solid(voxels, b + ta + tb, u) : false;
     float a00 = mr_corner_ao(e_w, e_n, c_nw);
     float a10 = mr_corner_ao(e_e, e_n, c_ne);
     float a01 = mr_corner_ao(e_w, e_s, c_sw);
@@ -587,27 +667,27 @@ inline float mr_voxel_ao(RayHit h, texture3d<uint, access::sample> voxels, const
     float ao = mix(mix(a00, a10, q.x), mix(a01, a11, q.x), q.y);
     ao = ao * ao * (3.0 - 2.0 * ao);
     float res = mix(1.0 - u.lookParams.y, 1.0, ao);
-    return mix(res, mix(1.0, res, 0.5), smoothstep(200.0, 400.0, h.t));
+    float far0 = u.shadowParams.w * 2.0;
+    return mix(res, mix(1.0, res, 0.5), smoothstep(far0, far0 * 2.0, h.t));
 }
-inline float mr_contact_shadow(RayHit h, texture3d<uint, access::sample> voxels, float3 L, bool high) {
-    float3 o = h.pos + h.normal * 0.02;
+inline float mr_contact_shadow(RayHit h, texture3d<uint, access::sample> voxels, float3 L, constant FrameUniforms &u) {
+    float3 o = h.gpos + h.normal * 0.02;
     float s = 1.0;
-    if (high) {
+    if (u.lookParams.w > 0.5) {
         for (int i = 1; i <= 3; ++i) {
-            if (mr_solid(voxels, int3(floor(o + L * (0.45 * float(i)))))) {
+            if (mr_solid(voxels, int3(floor(o + L * (0.45 * float(i)))), u)) {
                 s = min(s, 1.0 - 0.28 * float(4 - i));
             }
         }
     } else {
-        if (mr_solid(voxels, int3(floor(o + L * 0.9)))) s = 0.55;
+        if (mr_solid(voxels, int3(floor(o + L * 0.9)), u)) s = 0.55;
     }
     return s;
 }
 
-// Sun shadow: same DDA as primary rays (P1-L2: 320 m / 96 steps HIGH, 200 m / 48 steps MED;
-// no more 0.85 "occupied brick" grey patches). 2 stable jittered rays inside the penumbra cone on HIGH.
-inline float mr_sun_shadow(RayHit h, constant FrameUniforms &u,
-                           texture3d<uint, access::sample> voxels, texture3d<uint, access::sample> coarse) {
+// Sun shadow: same DDA as primary rays; 2 jittered rays inside the penumbra cone on HIGH.
+inline float mr_sun_shadow(RayHit h, constant FrameUniforms &u, texture3d<uint, access::sample> voxels,
+                           texture3d<uint, access::sample> coarse, texture3d<uint, access::sample> macro) {
     float3 L = u.sunDir.xyz;
     float3 o = h.pos + h.normal * u.shadowParams.y;
     uint steps = max(u.shadowSamples, 1u);
@@ -619,22 +699,22 @@ inline float mr_sun_shadow(RayHit h, constant FrameUniforms &u,
     float sum = 0.0;
     int rays = high ? 2 : 1;
     for (int r = 0; r < rays; ++r) {
-        float a = mr_hash31(floor(h.pos * 8.0) + float(r) * 7.13) * 6.2831853;
-        float rr = (r == 0 && !high) ? 0.0 : cone * sqrt(mr_hash31(floor(h.pos * 8.0) + 3.7 + float(r)));
+        float a = mr_hash31(floor(h.gpos * 8.0) + float(r) * 7.13) * 6.2831853;
+        float rr = (r == 0 && !high) ? 0.0 : cone * sqrt(mr_hash31(floor(h.gpos * 8.0) + 3.7 + float(r)));
         float3 Lj = normalize(L + (t1 * cos(a) + t2 * sin(a)) * rr);
-        RayHit s = mr_trace_voxels(o, Lj, maxD, steps, voxels, coarse, false);
+        RayHit s = mr_trace_voxels(o, Lj, maxD, steps, voxels, coarse, macro, u, false);
         sum += s.hit ? 0.0 : 1.0;
     }
     return sum / float(rays);
 }
 
-// Cheap lighting for reflected hits (P1-L3: reflections are lit + fogged, not flat albedo)
+// Cheap lighting for reflected / transmitted hits (lit + fogged, never flat albedo)
 inline float3 mr_shade_simple(RayHit h, float3 rd, float y0, constant FrameUniforms &u, constant MaterialGPU *materials) {
     uint mid = min(h.material, uint(MR_MAX_MATERIALS - 1));
     MaterialGPU m = materials[mid];
     float ndl = saturate(dot(h.normal, u.sunDir.xyz));
     float3 albedo = m.albedo.xyz;
-    if (h.material == uint(MR_MAT_GLASS)) albedo = MR_GLASS_TINT * 0.4;
+    if (mr_is_glass(h.material)) albedo = MR_GLASS_TINT * 0.4;
     float3 c = albedo * (mr_hemi(h.normal, u) + u.sunColor.xyz * u.sunDir.w * ndl * 0.85) + m.emissive.xyz * m.props.z;
     return mr_apply_fog(c, rd, h.t, y0, u);
 }
@@ -650,29 +730,28 @@ inline float3 mr_shade_hit(
     constant MaterialGPU *materials,
     constant PointLightGPU *lights,
     texture3d<uint, access::sample> voxels,
-    texture3d<uint, access::sample> coarse)
+    texture3d<uint, access::sample> coarse,
+    texture3d<uint, access::sample> macro)
 {
     uint mid = min(hit.material, uint(MR_MAX_MATERIALS - 1));
     MaterialGPU mat = materials[mid];
     bool high = u.lookParams.w > 0.5;
+    float s = mr_voxel_size(u);
     float3 L = u.sunDir.xyz;
     float3 N = hit.normal;
 
-    // shadows
     float shadow = 1.0;
     if ((u.flags & MR_FLAG_SOFT_SHADOW) != 0u && dot(N, L) > 0.0) {
-        shadow = mr_sun_shadow(hit, u, voxels, coarse);
+        shadow = mr_sun_shadow(hit, u, voxels, coarse, macro);
     }
-    float contact = (dot(N, L) > 0.0) ? mr_contact_shadow(hit, voxels, L, high) : 1.0;
+    float contact = (dot(N, L) > 0.0) ? mr_contact_shadow(hit, voxels, L, u) : 1.0;
     float ao = 1.0;
     if ((u.flags & MR_FLAG_AO) != 0u) ao = mr_voxel_ao(hit, voxels, u);
 
-    // bevel (lighting normal only)
     float edgeW = 0.0;
     float3 nL = N;
-    if (high ? (hit.t < u.shadowParams.w) : (hit.t < 80.0)) nL = mr_bevel_normal(hit, voxels, u.lookParams.x, edgeW);
+    if (hit.t < u.shadowParams.w) nL = mr_bevel_normal(hit, voxels, u, edgeW);
 
-    // reflection direction / sky
     float3 rdir = reflect(rd, N);
     float3 skyR = high ? mr_sky_color(rdir, u) : mix(float3(0.8308, 0.3916, 0.1878), float3(0.9131, 0.4621, 0.1946), saturate(rdir.y * 1.5));
 
@@ -680,35 +759,74 @@ inline float3 mr_shade_hit(
     float3 extraEmis = float3(0.0);
     float aoBoost = 0.0;
     uint m = hit.material;
-    if (m == uint(MR_MAT_GLASS)) {
-        float3 refl = skyR;
-        if ((u.flags & MR_FLAG_REFLECTIONS) != 0u && u.reflectionSteps > 0u && hit.t < 260.0) {
-            RayHit rh = mr_trace_voxels(hit.pos + N * 0.05, rdir, 220.0, u.reflectionSteps, voxels, coarse, false);
-            if (rh.hit) refl = mr_shade_simple(rh, rdir, hit.pos.y, u, materials);
+    float reflRange = mr_is_demo(u) ? 60.0 : 260.0;
+    if (mr_is_pane_glass(m)) {
+        // rough reflection: jitter the mirror direction by a small roughness cone (no perfect mirror)
+        float3 jit = (float3(mr_hash31(hit.gpos * 3.1), mr_hash31(hit.gpos * 5.7), mr_hash31(hit.gpos * 7.3)) - 0.5) * 0.06;
+        float3 rr = normalize(rdir + jit);
+        float3 refl = high ? mr_sky_color(rr, u) : skyR;
+        if ((u.flags & MR_FLAG_REFLECTIONS) != 0u && u.reflectionSteps > 0u && hit.t < reflRange) {
+            RayHit rh = mr_trace_voxels(hit.pos + N * (0.05 * s), rr, reflRange * 0.85, u.reflectionSteps, voxels, coarse, macro, u, false);
+            if (rh.hit) refl = mr_shade_simple(rh, rr, hit.pos.y, u, materials);
         }
-        float3 g = mr_shade_glass(hit, rd, refl, shadow * contact, u) * mix(1.0, ao, 0.6);
+        // real transmission: continue the primary ray through the pane (skip this pane voxel)
+        float3 trans = refl * 0.25;
+        if ((u.flags & MR_FLAG_TRANSMISSION) != 0u && u.transmissionSteps > 0u && hit.t < 120.0) {
+            RayHit th = mr_trace_voxels(hit.pos + rd * (0.02 * s), rd, 80.0, u.transmissionSteps, voxels, coarse, macro, u, true);
+            if (th.hit) {
+                float3 tc = mr_shade_simple(th, rd, hit.pos.y, u, materials);
+                // interior spaces are shaded darker (no sky light indoors)
+                trans = mr_is_glass(th.material) ? tc * 0.5 : tc * 0.55;
+            } else {
+                trans = mr_sky_color(rd, u);
+            }
+        } else {
+            trans = mix(MR_GLASS_DARK * 4.0, skyR * 0.3, 0.3);
+        }
+        float3 g = mr_shade_glass(hit, rd, refl, trans, shadow * contact, u) * mix(1.0, ao, 0.5);
+        return mr_apply_fog(g, rd, hit.t, camPos.y, u);
+    } else if (m == uint(MR_MAT_GLASS_PLAIN)) {
+        float3 g = mr_shade_glass_plain(hit, rd, skyR, u) * mix(1.0, ao, 0.5);
         return mr_apply_fog(g, rd, hit.t, camPos.y, u);
     } else if (m == uint(MR_MAT_ASPHALT) || m == uint(MR_MAT_SIDEWALK)) {
         albedo = mr_shade_ground(hit, m, u, voxels);
-    } else if (m == uint(MR_MAT_CONCRETE) || m == uint(MR_MAT_VIADUCT)) {
-        albedo = mr_shade_concrete(hit, m, u);
-    } else if (m == uint(MR_MAT_BRICK)) {
+    } else if (m == uint(MR_MAT_CONCRETE) || m == uint(MR_MAT_VIADUCT) || m == uint(MR_MAT_CONC_CORE) ||
+               m == uint(MR_MAT_CONC_SKIN) || m == uint(MR_MAT_RUBBLE) || m == uint(MR_MAT_TRIM)) {
+        float3 b0 = (m == uint(MR_MAT_CONCRETE) || m == uint(MR_MAT_VIADUCT)) ? MR_CONCRETE_COL : mat.albedo.xyz;
+        albedo = mr_shade_concrete(hit, m, b0, u);
+    } else if (m == uint(MR_MAT_BRICK) || m == uint(MR_MAT_BRICK_PART)) {
         albedo = mr_shade_brick(hit, u, aoBoost);
+    } else if (m == uint(MR_MAT_WOOD_FLOOR) || m == uint(MR_MAT_WOOD_FURN) || m == uint(MR_MAT_WOOD_PLANK) || m == uint(MR_MAT_WOOD)) {
+        albedo = mr_shade_wood(hit, mat.albedo.xyz, u);
+    } else if (m == uint(MR_MAT_PAVING)) {
+        albedo = mr_shade_paving(hit.pos, hit.t, mat.albedo.xyz, u);
     } else if (m == uint(MR_MAT_OFFICE)) {
         albedo = mr_shade_office(hit, rd, skyR, u, extraEmis);
+    } else if (m == uint(MR_MAT_GLASS_SHARD)) {
+        float sp = step(0.82, mr_hash31(floor(hit.gpos * 3.0) + float3(u.frameIndex % 7u)));
+        albedo = mix(MR_GLASS_TINT, MR_CURTAIN_TINT, 0.4) * (0.6 + 0.4 * mr_hash31(float3(hit.cell)));
+        extraEmis = skyR * sp * 0.35 * (1.0 - smoothstep(10.0, 40.0, hit.t));
     } else {
         albedo = mr_voxel_jitter(mat.albedo.xyz, hit.cell, max(mat.props.w * 0.7, 0.04), high);
         if (m == uint(MR_MAT_GRASS) && N.y > 0.5) {
             albedo *= 0.85 + 0.3 * mr_vnoise(hit.pos.xz * 0.7);
         }
+        if (m == uint(MR_MAT_REBAR)) {
+            albedo *= 0.85 + 0.3 * step(0.5, fract(dot(hit.gpos, float3(1.0)) * 1.5));
+        }
     }
+
+    // crack overlay (2 high bits): darkened fissures + powder tint
+    float aaC = mr_aa_width(hit.t, u.lookParams.x) / s;
+    float cm = mr_crack_mask(hit, aaC) * (1.0 - smoothstep(30.0, 120.0, hit.t / max(s, 0.1) * 0.1));
+    albedo = mix(albedo, albedo * 0.22, cm);
+    albedo = mix(albedo, float3(0.36, 0.34, 0.31), float(hit.crack) * 0.06);
 
     float ndl = saturate(dot(nL, L));
     float3 sun = u.sunColor.xyz * u.sunDir.w;
     float3 col = albedo * (sun * ndl * shadow * contact + mr_hemi(nL, u) * ao) * (1.0 - aoBoost);
     col += mat.emissive.xyz * mat.props.z + extraEmis;
 
-    // point lights (explosions)
     uint lc = min(u.lightCount, uint(MR_MAX_LIGHTS));
     for (uint i = 0u; i < lc; ++i) {
         float3 toL = lights[i].positionRadius.xyz - hit.pos;
@@ -720,7 +838,6 @@ inline float3 mr_shade_hit(
                saturate(dot(nL, toL / max(dist, 1e-3)));
     }
 
-    // specular (P2-R2: multiplied by N.L and shadow) + bevel edge highlight
     float metallic = mat.props.x;
     float rough = max(mat.albedo.w, 0.04);
     float3 Hh = normalize(L - rd);
@@ -729,7 +846,6 @@ inline float3 mr_shade_hit(
     col += F0 * sp * sun * 0.25;
     col += sun * pow(saturate(dot(nL, Hh)), 24.0) * 0.25 * 0.04 * edgeW * shadow;
 
-    // cheap metal sky reflection (steel / HVAC / tanks): F0-weighted, no flat 0.65 mirror
     if (metallic > 0.3) {
         float F = mr_schlick(dot(N, -rd), 0.04);
         col = mix(col, skyR * mix(float3(1.0), albedo * 2.0, metallic) * 0.6, F * mat.props.y);
@@ -738,7 +854,7 @@ inline float3 mr_shade_hit(
 }
 
 // ---------------------------------------------------------------------------
-// §5 Water: analytic plane y = MR_WATER_Y, flush with the voxel quay tops, same code
+// §5 Water (city scene): analytic plane y = gridInfo.y, flush with the voxel quay tops, same code
 // for river, park pond, fountain basin and the open bay (no 1 m step at the grid edge).
 // ---------------------------------------------------------------------------
 inline float3 mr_wave_normal(float2 xz, float time, float fade, bool high) {
@@ -767,7 +883,8 @@ inline float mr_dist_ggx(float NoH, float a) {
 }
 inline float3 mr_shade_water(float3 ro, float3 rd, float t, float shoreMask,
                              constant FrameUniforms &u, constant MaterialGPU *materials,
-                             texture3d<uint, access::sample> voxels, texture3d<uint, access::sample> coarse) {
+                             texture3d<uint, access::sample> voxels, texture3d<uint, access::sample> coarse,
+                             texture3d<uint, access::sample> macro) {
     bool high = u.lookParams.w > 0.5;
     float time = u.cameraPos.w;
     float3 p = ro + rd * t;
@@ -786,7 +903,7 @@ inline float3 mr_shade_water(float3 ro, float3 rd, float t, float shoreMask,
     if ((u.flags & MR_FLAG_REFLECTIONS) != 0u || !high) {
         uint ws = u.waterReflectSteps;
         if (ws > 0u && t < 500.0) {
-            RayHit rh = mr_trace_voxels(p + float3(0.0, 0.05, 0.0), rr, 300.0, ws, voxels, coarse, false);
+            RayHit rh = mr_trace_voxels(p + float3(0.0, 0.05, 0.0), rr, 300.0, ws, voxels, coarse, macro, u, false);
             if (rh.hit) refl = mix(refl, mr_shade_simple(rh, rr, p.y, u, materials), 0.85);
         }
     }

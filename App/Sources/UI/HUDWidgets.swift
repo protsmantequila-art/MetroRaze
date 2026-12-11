@@ -98,17 +98,20 @@ final class RadarView: UIView {
     struct Snapshot {
         var player: SIMD3<Float> = .zero
         var yaw: Float = 0
-        var tank: SIMD3<Float> = .zero
-        var jet: SIMD3<Float> = .zero
+        var tank: SIMD3<Float>?
+        var jet: SIMD3<Float>?
         var mode: PlayerMode = .onFoot
-        var airWallHalf: Float = 650
+        var markers: [SIMD3<Float>] = []
     }
     var snapshot = Snapshot() { didSet { setNeedsDisplay() } }
     private var footprints: [SIMD4<Int32>] = []
     private var cachedMap: UIImage?
     private var cachedSize: CGSize = .zero
-    /// world range shown (metres), centred on the city
-    private let minW: Float = -70, maxW: Float = 582
+    /// world range shown (metres); city -70..582 (bay + river), 10 cm field -4..sizeM+4
+    private var minW: Float = -70, maxW: Float = 582
+    private var cellScale: Float = 1
+    private var worldExtent: Float = 512
+    private var showRiver = true
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -121,6 +124,17 @@ final class RadarView: UIView {
         contentMode = .redraw
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Scene switch: footprints are in voxel cells; `cellSize` converts them to metres.
+    func configure(footprints f: [SIMD4<Int32>], cellSize: Float, extent: Float, city: Bool) {
+        footprints = f
+        cellScale = cellSize
+        worldExtent = extent
+        showRiver = city
+        if city { minW = -70; maxW = 582 } else { minW = -4; maxW = extent + 4 }
+        cachedMap = nil
+        setNeedsDisplay()
+    }
 
     func setFootprints(_ f: [SIMD4<Int32>]) {
         footprints = f
@@ -137,19 +151,19 @@ final class RadarView: UIView {
         let r = UIGraphicsImageRenderer(size: bounds.size)
         return r.image { ctx in
             let c = ctx.cgContext
-            // land / bay
             c.setFillColor(UIColor(red: 0.05, green: 0.12, blue: 0.18, alpha: 1).cgColor)
             c.fill(bounds)
-            let a = map(0, 0), b = map(512, 512)
+            let a = map(0, 0), b = map(worldExtent, worldExtent)
             c.setFillColor(UIColor(red: 0.12, green: 0.14, blue: 0.15, alpha: 1).cgColor)
             c.fill(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
-            // river band (z 200..259 per city-spec)
-            let r0 = map(0, 200), r1 = map(512, 260)
-            c.setFillColor(UIColor(red: 0.07, green: 0.20, blue: 0.28, alpha: 1).cgColor)
-            c.fill(CGRect(x: r0.x, y: r0.y, width: r1.x - r0.x, height: r1.y - r0.y))
+            if showRiver {
+                let r0 = map(0, 200), r1 = map(512, 260)
+                c.setFillColor(UIColor(red: 0.07, green: 0.20, blue: 0.28, alpha: 1).cgColor)
+                c.fill(CGRect(x: r0.x, y: r0.y, width: r1.x - r0.x, height: r1.y - r0.y))
+            }
             c.setFillColor(UIColor(red: 0.55, green: 0.60, blue: 0.64, alpha: 0.9).cgColor)
             for f in footprints {
-                let p0 = map(Float(f.x), Float(f.y)), p1 = map(Float(f.z), Float(f.w))
+                let p0 = map(Float(f.x) * cellScale, Float(f.y) * cellScale), p1 = map(Float(f.z) * cellScale, Float(f.w) * cellScale)
                 c.fill(CGRect(x: p0.x, y: p0.y, width: max(1, p1.x - p0.x), height: max(1, p1.y - p0.y)))
             }
         }
@@ -168,8 +182,9 @@ final class RadarView: UIView {
             c.setFillColor(color.cgColor)
             c.fill(CGRect(x: q.x - r, y: q.y - r, width: r * 2, height: r * 2))
         }
-        if s.mode != .tank { dot(s.tank, UIColor(red: 0.24, green: 0.95, blue: 0.69, alpha: 1), 2.5) }
-        if s.mode != .fighter { dot(s.jet, UIColor(red: 0.45, green: 0.75, blue: 1.0, alpha: 1), 2.5) }
+        for m in s.markers { dot(m, UIColor(red: 1, green: 0.3, blue: 0.15, alpha: 1), 3) }
+        if let t = s.tank, s.mode != .tank { dot(t, UIColor(red: 0.24, green: 0.95, blue: 0.69, alpha: 1), 2.5) }
+        if let j = s.jet, s.mode != .fighter { dot(j, UIColor(red: 0.45, green: 0.75, blue: 1.0, alpha: 1), 2.5) }
         // player arrow (forward = (sin yaw, cos yaw) in x/z; screen y = +z)
         let p = map(s.player.x, s.player.z)
         let fx = CGFloat(sin(s.yaw)), fz = CGFloat(cos(s.yaw))
@@ -185,7 +200,7 @@ final class RadarView: UIView {
     }
 }
 
-/// FIRE button: press = fire, and dragging the finger also aims (touch-layout spec).
+/// Hold-to-fire button (also drags to aim).
 final class HUDFireButton: HUDBigButton {
     var onHold: ((Bool) -> Void)?
     var onDrag: ((SIMD2<Float>) -> Void)?
@@ -245,7 +260,7 @@ final class PauseOverlayView: UIView {
         title.font = UIFont.monospacedSystemFont(ofSize: 30, weight: .bold)
         title.textColor = .white
         title.textAlignment = .center
-        help.text = "WASD move · drag look · E/F fire · R alt · Shift sprint/boost · V enter/exit · B bomb · G detonate · 1-5 weapons · Q quality"
+        help.text = "WASD move · drag look · E/F fire · R alt · Shift sprint/boost · V enter/exit · B bomb · G detonate · 1-5 weapons · Q quality · T slow-mo · Y free cam · H replay · Backspace reset"
         help.font = UIFont.systemFont(ofSize: 12, weight: .medium)
         help.textColor = UIColor(white: 0.85, alpha: 1)
         help.textAlignment = .center
@@ -281,6 +296,8 @@ final class WeaponBarView: UIView {
             b.tag = i
             b.setTitle(t, for: .normal)
             b.titleLabel?.font = UIFont.systemFont(ofSize: 10, weight: .semibold)
+            b.titleLabel?.numberOfLines = 2
+            b.titleLabel?.textAlignment = .center
             b.setTitleColor(.white, for: .normal)
             b.addTarget(self, action: #selector(tap(_:)), for: .touchUpInside)
             addSubview(b)
@@ -300,6 +317,17 @@ final class WeaponBarView: UIView {
         select(b.tag)
         onSelect?(b.tag)
     }
+    /// Per-weapon caption (e.g. ammo left) and availability (level loadout).
+    func configure(titles: [String], enabled: [Bool]) {
+        for (i, b) in buttons.enumerated() {
+            let t = i < titles.count ? titles[i] : ""
+            if b.title(for: .normal) != t { b.setTitle(t, for: .normal) }
+            let e = i < enabled.count ? enabled[i] : true
+            b.isEnabled = e
+            b.alpha = e ? 1 : 0.35
+        }
+    }
+
     func select(_ i: Int) {
         for (idx, b) in buttons.enumerated() {
             b.backgroundColor = idx == i ? UIColor(red: 1, green: 0.69, blue: 0, alpha: 0.35) : .clear
