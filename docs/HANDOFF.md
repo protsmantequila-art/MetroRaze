@@ -25,7 +25,7 @@ Native Swift 5.9 + Metal 3.0 voxel ray-marcher megacity game with XcodeGen + Git
 - HUD per `hud-spec.md` (safe-area, radar, sticks, quality/FPS/RT/FX chips)
 
 ### CI
-`.github/workflows/build-ipa.yml` on `macos-15`: xcodegen → xcodebuild unsigned → IPA → artifact → GH Release
+`.github/workflows/build-ipa.yml` on `macos-15-intel`: xcodegen → xcodebuild unsigned → IPA → artifact → GH Release
 
 ## Verification on this Linux box
 ```
@@ -42,3 +42,16 @@ Result: OK (swiftc -typecheck against iPhoneOS16.5.sdk + Swift 5.10.1 linux tool
 bash scripts/sync_art.sh
 ```
 AppIcon SHA256: `00896a08a80fd481cbb2d0cfadb7e761f4ae7f163315ab9f5fd2bcf5ef7ddee4`
+
+## v2.0.0 (build 2) overhaul
+- Controls: sign-fixed look/steer for foot/tank/turret/jet (yaw += turns LEFT; drag right -> yaw -=), jet bank/pitch model fixed.
+- Rendering: Metal [0,1] projection, voxel pass writes `[[depth(any)]]` + linear depth, entities depth-tested (lessEqual, CCW front, back cull),
+  particles test scene depth (`.sample(s, uv).r` vs view depth), ping-pong bloom downsample + additive upsample, GPU luminance auto-exposure,
+  triple buffering (semaphore 3, per-slot staging rings, private textures), entity cap MR_MAX_ENTITIES, honest reflection label (DDA REFL / REFL OFF; no RT kernel).
+- World: `CityGenerator.swift` (12 archetypes from architecture-upgrade.json), water mask texture, 4^3 bricks, protected bedrock.
+- Destruction: `Structural.swift` flood-fill collapse -> debris chunks -> rubble; chain explosions for oil drums / gas tanks.
+- Gameplay: `GameSession.swift` rewritten (AABB foot physics + swimming, tank ground-follow + soft crush, jet takeoff/landing/stall/air wall,
+  contextual ENTER/EXIT, cooldown-enforced weapons, pause never blocks the frame loop).
+- Audio: 10-node player pool with per-effect rate limits.
+- HUD: new touch layout (no overlaps, >= 12 pt gaps), FIRE drag aims, SPRINT/BOOST hold, ALT/BOMB/DETONATE, radar with building footprints + vehicles.
+- Tooling: `scripts/metal_lint.py` (mock-stdlib clang syntax pass + Metal 3.0 rules), wired into `verify_project.py` on Linux.

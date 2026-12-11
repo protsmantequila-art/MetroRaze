@@ -116,7 +116,7 @@ def check_shader_entrypoints() -> None:
         "particle_simulate", "particle_vs", "particle_fs",
         "entity_vs", "entity_fs",
         "post_vs", "bloom_threshold_fs", "bloom_downsample_fs", "bloom_upsample_fs",
-        "composite_fs", "upsample_fallback_fs",
+        "composite_fs", "upsample_fallback_fs", "luminance_reduce",
     }
     metal_files = list((ROOT / "App/Shaders").glob("*.metal"))
     if not metal_files:
@@ -223,6 +223,38 @@ def try_clang_metal_preprocess() -> None:
             warn(f"{f.name}: unbalanced parentheses (may be false positive)")
 
 
+def check_versions() -> None:
+    text = (ROOT / "App/Resources/Info.plist").read_text()
+    m1 = re.search(r"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>", text)
+    m2 = re.search(r"<key>CFBundleVersion</key>\s*<string>([^<]+)</string>", text)
+    v, b = (m1.group(1) if m1 else "?"), (m2.group(1) if m2 else "?")
+    print(f"  Info.plist version {v} ({b})")
+    if v != "2.0.0" or b != "2":
+        err(f"Info.plist version must be 2.0.0 (2), found {v} ({b})")
+    wf = ROOT / ".github/workflows/build-ipa.yml"
+    if wf.exists() and "macos-15-intel" not in wf.read_text():
+        err("build-ipa.yml must run on macos-15-intel")
+
+
+def try_metal_lint() -> None:
+    """Metal 3.0 static lint (scripts/metal_lint.py): mock-stdlib clang syntax check + MSL rules.
+    Linux only — on macOS the real xcrun metal compiler in the Xcode build is authoritative."""
+    if sys.platform == "darwin":
+        print("  metal_lint skipped on macOS (xcodebuild compiles the real shaders)")
+        return
+    lint = ROOT / "scripts/metal_lint.py"
+    if not lint.exists():
+        warn("scripts/metal_lint.py missing")
+        return
+    r = subprocess.run([sys.executable, str(lint), "--quiet"], capture_output=True, text=True)
+    if r.returncode == 2:
+        warn("metal_lint: clang++ not available; skipped")
+    elif r.returncode != 0:
+        err("metal_lint failed:\n" + (r.stdout + r.stderr)[-4000:])
+    else:
+        print("  metal_lint (Metal 3.0 rules) OK")
+
+
 def try_swift_typecheck(skip: bool) -> None:
     if skip:
         print("  swiftc typecheck skipped (--skip-swiftc)")
@@ -252,6 +284,9 @@ def try_swift_typecheck(skip: bool) -> None:
     env = os.environ.copy()
     env["PATH"] = str(swiftc.parent) + ":" + env.get("PATH", "")
     r = subprocess.run(cmd, capture_output=True, text=True)
+    for line in (r.stderr or "").splitlines():
+        if ": warning:" in line:
+            warn("swiftc: " + line.strip())
     if r.returncode != 0:
         # Filter known Linux SDK false positives if any
         err("swiftc typecheck failed:\n" + (r.stderr or r.stdout)[-4000:])
@@ -298,6 +333,8 @@ def main() -> int:
     check_shader_entrypoints()
     check_assets()
     try_clang_metal_preprocess()
+    check_versions()
+    try_metal_lint()
     try_swift_typecheck(skip=args.skip_swiftc)
     print()
     for w in WARNINGS:

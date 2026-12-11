@@ -1,3 +1,9 @@
+//
+//  VoxelRaymarch.metal — full-screen primary ray march (pass 1 of the scene pass).
+//  Outputs: color(0) HDR rgba16Float, color(1) linear view depth r32Float (for soft particles),
+//  and hardware depth via [[depth(any)]] so rasterized vehicles/entities are depth-tested
+//  against the voxel city (v1-audit P0-R3).
+//
 #include <metal_stdlib>
 #include "SharedTypes.h"
 #include "Common.metal.h"
@@ -9,8 +15,7 @@ struct FullscreenOut {
 };
 
 vertex FullscreenOut voxel_vs(uint vid [[vertex_id]]) {
-    // Fullscreen triangle
-    float2 pos = float2((vid << 1) & 2, vid & 2);
+    float2 pos = float2(float((vid << 1) & 2u), float(vid & 2u));
     FullscreenOut o;
     o.position = float4(pos * 2.0 - 1.0, 0.0, 1.0);
     o.uv = float2(pos.x, 1.0 - pos.y);
@@ -19,8 +24,14 @@ vertex FullscreenOut voxel_vs(uint vid [[vertex_id]]) {
 
 struct VoxelFragOut {
     float4 color [[color(0)]];
-    float depth [[color(1)]];
+    float linearDepth [[color(1)]];
+    float depth [[depth(any)]];
 };
+
+inline float mr_ndc_depth(float3 worldPos, constant FrameUniforms &u) {
+    float4 clip = u.viewProj * float4(worldPos, 1.0);
+    return saturate(clip.z / max(clip.w, 1e-5));
+}
 
 fragment VoxelFragOut voxel_fs(
     FullscreenOut in [[stage_in]],
@@ -28,54 +39,66 @@ fragment VoxelFragOut voxel_fs(
     constant MaterialGPU *materials [[buffer(MR_BUF_MATERIALS)]],
     constant PointLightGPU *lights [[buffer(MR_BUF_LIGHTS)]],
     texture3d<uint, access::sample> voxels [[texture(MR_TEX_VOXELS)]],
-    texture3d<uint, access::sample> coarse [[texture(MR_TEX_COARSE)]])
+    texture3d<uint, access::sample> coarse [[texture(MR_TEX_COARSE)]],
+    texture2d<float, access::sample> waterTex [[texture(MR_TEX_WATER)]])
 {
     VoxelFragOut out;
-    float2 uv = in.uv + u.shake.xy * u.resolution.zw;
+    float2 uv = in.uv;
     float2 ndc = float2(uv.x * 2.0 - 1.0, (1.0 - uv.y) * 2.0 - 1.0);
     float4 nearH = u.invViewProj * float4(ndc, 0.0, 1.0);
     float4 farH  = u.invViewProj * float4(ndc, 1.0, 1.0);
-    float3 nearW = nearH.xyz / max(nearH.w, 1e-5);
-    float3 farW  = farH.xyz / max(farH.w, 1e-5);
+    float3 nearW = nearH.xyz / nearH.w;
+    float3 farW  = farH.xyz / farH.w;
     float3 origin = u.cameraPos.xyz;
     float3 dir = normalize(farW - nearW);
+    float maxDist = u.fogParams.z;
+    float camFwdDot = max(dot(dir, u.camForward.xyz), 1e-3);
 
-    // Analytic far bay / sky if ray misses the city AABB entirely after max steps.
-    RayHit hit = mr_trace_voxels(origin, dir, u.fogParams.z, max(u.maxSteps, 1u), voxels, coarse);
-
-    // Infinite sea plane at sea level for misses / under-horizon.
-    float seaY = u.groundColor.w;
-    if (!hit.hit) {
-        float3 col = mr_sky_color(dir, u);
-        float depth = u.fogParams.z;
-        if (fabs(dir.y) > 1e-4) {
-            float tSea = (seaY - origin.y) / dir.y;
-            if (tSea > 0.0 && tSea < depth) {
-                float3 p = origin + dir * tSea;
-                float wave = sin(p.x * 0.12 + u.cameraPos.w * 1.3) * 0.35 +
-                             sin(p.z * 0.19 + u.cameraPos.w * 0.9) * 0.25;
-                float3 N = normalize(float3(-wave * 0.05, 1.0, wave * 0.04));
-                float3 refl = reflect(dir, N);
-                float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(N, -dir)), 5.0);
-                float3 waterAlb = float3(0.05, 0.18, 0.24);
-                float3 skyR = mr_sky_color(refl, u);
-                col = mix(waterAlb, skyR, fres);
-                float sunGlint = pow(saturate(dot(normalize(refl), normalize(u.sunDir.xyz))), 900.0);
-                col += u.sunColor.xyz * sunGlint * 2.0;
-                float fog = 1.0 - exp(-u.fogParams.x * tSea);
-                col = mix(col, u.skyHorizon.xyz, fog * 0.65);
-                depth = tSea;
-            }
+    // Analytic water plane (river / pond / bay) caps the march where the mask says "water".
+    float waterY = u.groundColor.w;
+    float tWater = -1.0;
+    float waterMask = 0.0;
+    if (dir.y < -1e-4 && origin.y > waterY) {
+        float tw = (waterY - origin.y) / dir.y;
+        if (tw < maxDist) {
+            float3 pw = origin + dir * tw;
+            waterMask = mr_water_mask(waterTex, pw.xz);
+            if (waterMask > 0.0) tWater = tw;
         }
+    }
+    float traceDist = tWater > 0.0 ? tWater : maxDist;
+
+    // Primary rays ignore a solid voxel the camera itself sits in (P0-G2: no single-colour screen).
+    RayHit hit = mr_trace_voxels(origin, dir, traceDist, max(u.maxSteps, 1u), voxels, coarse, true);
+
+    if (hit.hit) {
+        float3 col = mr_shade_hit(hit, dir, origin, u, materials, lights, voxels, coarse);
         out.color = float4(col, 1.0);
-        out.depth = depth;
+        out.linearDepth = hit.t * camFwdDot;
+        out.depth = mr_ndc_depth(hit.pos, u);
         return out;
     }
 
-    float3 col = mr_shade_hit(hit, dir, u, materials, lights, voxels, coarse);
-    // Explosion flash overlay
-    col += u.sunColor.xyz * u.shake.z * 0.15;
+    if (tWater > 0.0) {
+        float3 col = mr_shade_water(origin, dir, tWater, waterMask, u, materials, voxels, coarse);
+        col = mr_apply_fog(col, dir, tWater, origin.y, u);
+        float3 pw = origin + dir * tWater;
+        out.color = float4(col, 1.0);
+        out.linearDepth = tWater * camFwdDot;
+        out.depth = mr_ndc_depth(pw, u);
+        return out;
+    }
+
+    // Step budget exhausted inside the city: output fog, never raw sky (P1-S6).
+    float3 col;
+    if (hit.t < traceDist - 1.0 && hit.steps + 1u >= u.maxSteps) {
+        col = mr_apply_fog(float3(0.0), dir, maxDist, origin.y, u);
+    } else {
+        col = mr_sky_color(dir, u);
+        col = mix(col, mr_apply_fog(col, dir, maxDist, origin.y, u), 0.25 * (1.0 - saturate(dir.y * 4.0)));
+    }
     out.color = float4(col, 1.0);
-    out.depth = hit.t;
+    out.linearDepth = maxDist;
+    out.depth = 1.0;
     return out;
 }

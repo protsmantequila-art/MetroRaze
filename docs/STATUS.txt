@@ -1,5 +1,5 @@
-MetroRaze iOS project READY for GitHub push + macos-15 Actions.
+MetroRaze iOS v2.0.0 (build 2) — overhaul implemented in the working tree (NOT pushed, NOT tagged).
 Path: /workspace/metro-raze-ios
-Art synced from /workspace/metro-raze-art (palette, city-spec, hud-spec, AppIcon SHA 00896a08…)
-verify_project.py: OK (incl. swiftc -typecheck on Linux vs iPhoneOS16.5.sdk)
-Not run: real Xcode metallib / device.
+CI: .github/workflows/build-ipa.yml stays on macos-15-intel.
+verify_project.py: OK, 0 warnings (Info.plist 2.0.0/2, metal_lint Metal 3.0 rules, swiftc -typecheck vs iPhoneOS16.5.sdk).
+Linux runtime harness (city generation, collapse/debris) exercised; not run: real Xcode metallib / device.

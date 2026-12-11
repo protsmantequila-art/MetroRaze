@@ -24,7 +24,7 @@ final class GameViewController: UIViewController {
         metalView.depthStencilPixelFormat = .invalid
         metalView.framebufferOnly = false
         metalView.isMultipleTouchEnabled = true
-        metalView.preferredFramesPerSecond = 120
+        metalView.preferredFramesPerSecond = 60   // v2: stable 60 (ProMotion 120 starved the GPU)
         metalView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(metalView)
 
@@ -45,7 +45,7 @@ final class GameViewController: UIViewController {
 
         let art = ArtCatalog.loadBundled()
         let world = VoxelWorld(art: art)
-        world.generateCity()
+        CityGenerator(world: world).generate()
         let audio = AudioEngine()
         game = GameSession(world: world, art: art, audio: audio)
         renderer = Renderer(device: device, view: metalView, world: world, art: art)
@@ -56,6 +56,14 @@ final class GameViewController: UIViewController {
             self?.game.update(dt: dt)
             self?.hud.sync()
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(appWillResignActive),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
+    }
+
+    @objc private func appWillResignActive() {
+        // auto-pause when backgrounded; the pause path never blocks the frame loop
+        if game != nil && !game.isPaused { game.input.pauseToggle = true }
+        game?.input.releaseAllTouches()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -84,5 +92,14 @@ final class GameViewController: UIViewController {
             }
         }
         super.pressesEnded(presses, with: event)
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses {
+            if let key = press.key {
+                game.input.keyUp(key)
+            }
+        }
+        super.pressesCancelled(presses, with: event)
     }
 }

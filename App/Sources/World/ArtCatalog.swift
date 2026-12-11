@@ -38,6 +38,8 @@ struct ArtPaletteFile: Codable {
             struct Hex: Codable { let hex: String }
         }
         struct Ambient: Codable {
+            let hemisphereSkyHex: String?
+            let hemisphereIntensity: Float?
             let hemisphereGroundHex: String?
             let ambientIntensity: Float?
             let aoStrength: QualityF?
@@ -81,6 +83,13 @@ struct CityTower: Codable {
     let materialIds: [Int]?
 }
 
+struct CityStructure: Codable {
+    let id: String
+    let kind: String?
+    let bounds: CityBounds
+    let heightMeters: Float?
+}
+
 struct CityZone: Codable {
     let id: String
     let name: String
@@ -88,6 +97,14 @@ struct CityZone: Codable {
     let elevationY: Int?
     let materialIds: [Int]?
     let towers: [CityTower]?
+    let structures: [CityStructure]?
+    let podiums: [CityStructure]?
+}
+
+struct CityRoad: Codable {
+    let id: String
+    let bounds: CityBounds
+    let widthM: Float?
 }
 
 struct CitySpawnPoint: Codable {
@@ -123,6 +140,7 @@ struct CitySpecFile: Codable {
     let coordinateSystem: CityCoord?
     let outerBay: CityOuterBay
     let zones: [CityZone]
+    let roads: [CityRoad]?
     let spawns: CitySpawns
 }
 
@@ -135,6 +153,16 @@ struct ArtCatalog {
     let skyZenith: SIMD3<Float>
     let skyHorizon: SIMD3<Float>
     let groundColor: SIMD3<Float>
+    let hemiSky: SIMD3<Float>
+    /// Hemisphere intensity. Lookdev (shader-lookdev.md §3) raises palette 0.55 -> 0.85 so shadowed
+    /// facades read as warm-gray instead of black.
+    let hemiIntensity: Float
+    let sunIntensity: Float
+    let penumbraRad: Float
+    let fogHeightFalloff: Float
+    let sunScatterBoost: Float
+    let saturation: Float
+    let bloomKnee: Float
     let exposure: Float
     let bloomThreshold: Float
     let bloomIntensity: Float
@@ -158,13 +186,23 @@ struct ArtCatalog {
         self.skyZenith = Self.hexToLinear(palette.lighting.sky.zenith.hex)
         self.skyHorizon = Self.hexToLinear(palette.lighting.sky.horizon.hex)
         self.groundColor = Self.hexToLinear(palette.lighting.ambient?.hemisphereGroundHex ?? "#6B5646")
+        self.hemiSky = Self.hexToLinear(palette.lighting.ambient?.hemisphereSkyHex ?? "#8FA9D6")
+        self.hemiIntensity = max(palette.lighting.ambient?.hemisphereIntensity ?? 0.55, 1.05)
+        self.sunIntensity = palette.lighting.sun.intensity
+        self.penumbraRad = 1.2 * Float.pi / 180
         let tm = palette.lighting.tonemapping
-        self.exposure = tm?.quality?.high ?? tm?.exposure ?? tm?.high ?? 1.15
-        self.bloomThreshold = palette.lighting.bloom?.threshold ?? 1.0
+        self.exposure = tm?.exposure ?? tm?.quality?.high ?? tm?.high ?? 0.95
+        self.saturation = 1.05
+        // lookdev §5: HDR threshold 2.4 / knee 0.6 so sunlit glass never blooms, neon/fire does.
+        self.bloomThreshold = max(palette.lighting.bloom?.threshold ?? 1.0, 2.4)
+        self.bloomKnee = 0.6
         self.bloomIntensity = palette.lighting.bloom?.strength ?? 0.45
         self.fogDensity = palette.lighting.fog?.density ?? 0.00055
+        self.fogHeightFalloff = palette.lighting.fog?.heightFalloff ?? 0.012
+        self.sunScatterBoost = 0.35
         self.fogMax = palette.lighting.fog?.far ?? 1400
-        self.seaLevel = city.coordinateSystem?.waterSurfaceY ?? 3.0
+        // Water is an analytic plane at the TOP of the sea-level voxel layer (y = 4.0), v1-audit P0-G2.
+        self.seaLevel = Float(MR_WATER_Y)
         self.airWallHalf = city.outerBay.airWall.halfExtentFromCenterM
         self.airWallHard = city.outerBay.airWall.hardClampM ?? (self.airWallHalf + 170)
 
@@ -187,6 +225,22 @@ struct ArtCatalog {
             albedo: SIMD4<Float>(0.15, 0.14, 0.13, 0.95),
             props: SIMD4<Float>(0, 0.02, 0, 0),
             emissive: SIMD4<Float>(0, 0, 0, 9999)
+        )
+        // Engine-internal paint / prop materials 19..28 (architecture-upgrade.json palette amendments).
+        for extra in Self.extraMaterials {
+            let a = Self.hexToLinear(extra.hex)
+            let e = extra.emissive > 0 ? a : SIMD3<Float>(repeating: 0)
+            table[extra.id] = MaterialGPU(
+                albedo: SIMD4<Float>(extra.emissive > 0 ? a.x * 0.2 : a.x, extra.emissive > 0 ? a.y * 0.2 : a.y,
+                                     extra.emissive > 0 ? a.z * 0.2 : a.z, extra.roughness),
+                props: SIMD4<Float>(extra.metal, extra.reflect, extra.emissive, extra.jitter),
+                emissive: SIMD4<Float>(e.x, e.y, e.z, extra.hp)
+            )
+        }
+        table[Int(MR_MAT_SCORCH)] = MaterialGPU(
+            albedo: SIMD4<Float>(0.0103, 0.0091, 0.0080, 0.95),
+            props: SIMD4<Float>(0, 0.02, 0.35, 0.12),
+            emissive: SIMD4<Float>(1.0, 0.0648, 0.0060, 30)
         )
         for mat in palette.materials {
             guard mat.id > 0, mat.id < Int(MR_MAX_MATERIALS) else { continue }
@@ -245,6 +299,24 @@ struct ArtCatalog {
         return n > 1e-5 ? v / n : SIMD3<Float>(0, 1, 0)
     }
 
+    struct ExtraMaterial {
+        let id: Int; let hex: String; let roughness: Float; let metal: Float; let reflect: Float
+        let emissive: Float; let jitter: Float; let hp: Float
+    }
+
+    static let extraMaterials: [ExtraMaterial] = [
+        ExtraMaterial(id: Int(MR_MAT_PAINT_RED), hex: "#9B2D20", roughness: 0.55, metal: 0.2, reflect: 0.08, emissive: 0, jitter: 0.05, hp: 120),
+        ExtraMaterial(id: Int(MR_MAT_PAINT_BLUE), hex: "#2E4A6B", roughness: 0.55, metal: 0.2, reflect: 0.08, emissive: 0, jitter: 0.05, hp: 120),
+        ExtraMaterial(id: Int(MR_MAT_PAINT_YELLOW), hex: "#E8A200", roughness: 0.5, metal: 0.3, reflect: 0.08, emissive: 0, jitter: 0.05, hp: 300),
+        ExtraMaterial(id: Int(MR_MAT_PAINT_WHITE), hex: "#D8D8D2", roughness: 0.45, metal: 0.2, reflect: 0.1, emissive: 0, jitter: 0.04, hp: 150),
+        ExtraMaterial(id: Int(MR_MAT_PAINT_GREEN), hex: "#2F5D4A", roughness: 0.7, metal: 0.0, reflect: 0.04, emissive: 0, jitter: 0.06, hp: 60),
+        ExtraMaterial(id: Int(MR_MAT_FOLIAGE), hex: "#3F6B32", roughness: 0.9, metal: 0.0, reflect: 0.02, emissive: 0, jitter: 0.18, hp: 15),
+        ExtraMaterial(id: Int(MR_MAT_NEON_CYAN), hex: "#00E5FF", roughness: 0.3, metal: 0.0, reflect: 0.05, emissive: 3.0, jitter: 0.0, hp: 30),
+        ExtraMaterial(id: Int(MR_MAT_LAMP_WARM), hex: "#FFB060", roughness: 0.3, metal: 0.0, reflect: 0.05, emissive: 2.6, jitter: 0.0, hp: 30),
+        ExtraMaterial(id: Int(MR_MAT_NEON_RED), hex: "#FF2A2A", roughness: 0.3, metal: 0.0, reflect: 0.05, emissive: 3.2, jitter: 0.0, hp: 30),
+        ExtraMaterial(id: Int(MR_MAT_EARTH), hex: "#5A4A3A", roughness: 0.95, metal: 0.0, reflect: 0.0, emissive: 0, jitter: 0.12, hp: 120),
+    ]
+
     func hardness(for material: UInt8) -> Float {
         let idx = Int(material)
         guard idx >= 0, idx < materialsGPU.count else { return 100 }
@@ -252,6 +324,22 @@ struct ArtCatalog {
     }
 
     func isExplosive(_ material: UInt8) -> Bool {
-        palette.materials.first(where: { $0.id == Int(material) })?.explosive == true
+        if material == UInt8(MR_MAT_OILDRUM) || material == UInt8(MR_MAT_GASTANK) { return true }
+        return palette.materials.first(where: { $0.id == Int(material) })?.explosive == true
+    }
+
+    func albedo(for material: UInt8) -> SIMD3<Float> {
+        let idx = Int(material)
+        guard idx >= 0, idx < materialsGPU.count else { return SIMD3<Float>(repeating: 0.5) }
+        let a = materialsGPU[idx].albedo
+        return SIMD3<Float>(a.x, a.y, a.z)
+    }
+
+    func structure(_ id: String) -> CityStructure? {
+        for z in city.zones {
+            if let s = z.structures?.first(where: { $0.id == id }) { return s }
+            if let s = z.podiums?.first(where: { $0.id == id }) { return s }
+        }
+        return nil
     }
 }
