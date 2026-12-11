@@ -9,8 +9,8 @@
 #include <metal_stdlib>
 #define MR_FLOAT4   metal::float4
 #define MR_FLOAT4X4 metal::float4x4
-#define MR_UINT     metal::uint
-#define MR_INT      metal::int
+#define MR_UINT     uint32_t
+#define MR_INT      int32_t
 #else
 #include <simd/simd.h>
 #include <stdint.h>

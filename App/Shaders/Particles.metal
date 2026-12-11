@@ -142,8 +142,8 @@ fragment ParticleFSOut particle_fs(
     // Soft depth compare
     float2 uv = in.position.xy * u.resolution.zw;
     constexpr sampler s(address::clamp_to_edge, filter::linear);
-    float sceneZ = sceneDepth.sample(s, uv);
-    float particleZ = in.position.w; // approx view-space proxy using clip.w
+    float sceneZ = sceneDepth.sample(s, uv).r;
+    float particleZ = 1.0 / max(in.position.w, 1e-5); // view-space depth from 1/clip.w
     float soft = saturate((sceneZ - particleZ) * 0.15 + 0.5);
     o.color = float4(in.color.xyz, alpha * soft);
     return o;

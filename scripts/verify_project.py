@@ -82,8 +82,8 @@ def check_yaml() -> None:
             err("workflow missing build job")
         else:
             runs = jobs["build"].get("runs-on")
-            if runs != "macos-15":
-                err(f"runs-on should be macos-15, got {runs}")
+            if runs not in ("macos-15", "macos-15-intel"):
+                err(f"runs-on should be macos-15 or macos-15-intel, got {runs}")
         perms = w.get("permissions") or {}
         if perms.get("contents") != "write":
             warn("workflow permissions.contents != write")

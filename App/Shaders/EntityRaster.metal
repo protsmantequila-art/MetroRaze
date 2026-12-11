@@ -64,12 +64,7 @@ fragment EntityFSOut entity_fs(
 
 #if __METAL_VERSION__ >= 300
 // Hardware ray tracing intersection entry — only compiled for Metal 3.
-#include <metal_raytracing>
-
-using raytracing::intersector;
-using raytracing::intersection_type;
-using raytracing::primitive_acceleration_structure;
-using raytracing::instance_acceleration_structure;
+using namespace metal::raytracing;
 
 struct RTPayload {
     float3 color;
