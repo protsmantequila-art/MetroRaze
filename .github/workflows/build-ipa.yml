@@ -1,0 +1,101 @@
+name: Build Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metroraze-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync art assets (if present)
+        run: |
+          if [ -d /workspace/metro-raze-art ]; then
+            METRORAZE_ART=/workspace/metro-raze-art bash scripts/sync_art.sh
+          elif [ -d Art ]; then
+            METRORAZE_ART="$PWD/Art" bash scripts/sync_art.sh
+          else
+            echo "Using bundled App/Resources/Art"
+          fi
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          test -d MetroRaze.xcodeproj
+          ls MetroRaze.xcodeproj
+
+      - name: Static verify
+        run: python3 scripts/verify_project.py --skip-swiftc
+
+      - name: Build Release (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project MetroRaze.xcodeproj \
+            -scheme MetroRaze \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            ONLY_ACTIVE_ARCH=NO \
+            | xcpretty || true
+          # Fail hard if app missing even if xcpretty not installed
+          APP="build/Build/Products/Release-iphoneos/MetroRaze.app"
+          test -d "$APP"
+          BIN="$APP/MetroRaze"
+          test -f "$BIN"
+          file "$BIN"
+          otool -L "$BIN" | head -n 40
+          lipo -info "$BIN" || true
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/MetroRaze.app"
+          rm -rf Payload MetroRaze-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry MetroRaze-unsigned.ipa Payload
+          shasum -a 256 MetroRaze-unsigned.ipa | tee MetroRaze-unsigned.ipa.sha256
+          ls -lh MetroRaze-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MetroRaze-unsigned-ipa
+          path: |
+            MetroRaze-unsigned.ipa
+            MetroRaze-unsigned.ipa.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('MetroRaze unsigned build {0}', github.run_number) }}
+          draft: false
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          generate_release_notes: true
+          files: |
+            MetroRaze-unsigned.ipa
+            MetroRaze-unsigned.ipa.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

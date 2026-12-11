@@ -1,0 +1,11 @@
+MetroRaze verify_project
+ root: /workspace/metro-raze-ios
+  Swift files: 16
+  Metal files: 4
+  SharedTypes structs: FrameUniforms, MaterialGPU, PointLightGPU, EntityInstanceGPU, ParticleGPU, EmitterGPU, ParticleSimUniforms, BloomUniforms, CompositeUniforms, EntityVertex
+  AppIcon sha256=00896a08a80fd481cbb2d0cfadb7e761f4ae7f163315ab9f5fd2bcf5ef7ddee4
+  AppIcon matches metro-raze-art
+  running swiftc -typecheck on 16 files…
+  swiftc typecheck OK
+
+OK — 0 warning(s)

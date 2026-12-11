@@ -1,0 +1,9 @@
+.DS_Store
+build/
+DerivedData/
+MetroRaze.xcodeproj/
+*.ipa
+*.sha256
+xcuserdata/
+*.xcworkspace
+.swiftpm/

@@ -1,0 +1,466 @@
+{
+  "schemaVersion": 1,
+  "project": "MetroRaze",
+  "scale": {
+    "voxelSizeM": 1.0,
+    "note": "1 voxel = 1.0 m. Y up, +X east, +Z south. Azimuth 0 deg = -Z (north), clockwise seen from above. All colors sRGB hex; light/lighting values are linear-space HDR multipliers."
+  },
+  "lighting": {
+    "preset": "golden_afternoon_sunset",
+    "sun": {
+      "direction": [
+        -0.858452,
+        0.406737,
+        0.312451
+      ],
+      "directionConvention": "unit vector from surface toward the sun",
+      "elevationDeg": 24.0,
+      "azimuthDeg": 250.0,
+      "colorTempK": 4300,
+      "hex": "#FFC183",
+      "intensity": 6.5,
+      "angularDiameterDeg": 0.53,
+      "softShadow": {
+        "penumbraDeg": 1.2,
+        "shadowRaySteps": {
+          "high": 96,
+          "medium": 48
+        },
+        "shadowMaxDistanceM": {
+          "high": 320,
+          "medium": 200
+        },
+        "jitterSamplesPerPixel": {
+          "high": 2,
+          "medium": 1
+        },
+        "bias": 0.02,
+        "note": "24 deg elevation: a 115 m tower casts ~258 m shadow toward ENE, so high keeps >=300 m reach."
+      }
+    },
+    "sky": {
+      "model": "analytic_gradient_with_mie_halo",
+      "zenith": {
+        "hex": "#1F3F7A"
+      },
+      "upperSky": {
+        "hex": "#3F72B5"
+      },
+      "midSky": {
+        "hex": "#E3A474"
+      },
+      "horizon": {
+        "hex": "#F5B57A"
+      },
+      "sunHalo": {
+        "hex": "#FFD9A6",
+        "radiusDeg": 14,
+        "intensity": 2.2
+      },
+      "waterHorizon": {
+        "hex": "#F2A267",
+        "reflectionMix": 0.55
+      },
+      "stops": [
+        {
+          "t": 0.0,
+          "hex": "#F5B57A"
+        },
+        {
+          "t": 0.12,
+          "hex": "#EBA878"
+        },
+        {
+          "t": 0.3,
+          "hex": "#E3A474"
+        },
+        {
+          "t": 0.55,
+          "hex": "#8FA3C4"
+        },
+        {
+          "t": 0.8,
+          "hex": "#3F72B5"
+        },
+        {
+          "t": 1.0,
+          "hex": "#1F3F7A"
+        }
+      ],
+      "stopsNote": "t = 0 at horizon, 1 at zenith (view elevation 0..90 deg), linear interpolation in linear RGB.",
+      "cloudHex": "#FFD0A0",
+      "cloudShadowHex": "#7A6A8C"
+    },
+    "ambient": {
+      "hemisphereSkyHex": "#8FA9D6",
+      "hemisphereGroundHex": "#6B5646",
+      "hemisphereIntensity": 0.55,
+      "ambientHex": "#A6A0A8",
+      "ambientIntensity": 0.18,
+      "aoStrength": {
+        "high": 0.65,
+        "medium": 0.45
+      },
+      "aoRadiusVoxels": {
+        "high": 4,
+        "medium": 2
+      },
+      "aoNote": "Voxel AO from 6-neighbour/edge occupancy lookup (no extra rays); radius in voxels = meters."
+    },
+    "fog": {
+      "type": "exponential_squared_height",
+      "hex": "#C9A98E",
+      "horizonTintHex": "#F0A868",
+      "near": 120.0,
+      "far": 1400.0,
+      "density": 0.00055,
+      "heightFalloff": 0.012,
+      "note": "Tuned so the 512 m city stays crisp (<=12% fog at 512 m) while the +/-650 m air wall and outer bay fade to horizonTintHex by ~1400 m.",
+      "sunScatterBoost": 0.35
+    },
+    "bloom": {
+      "threshold": 1.0,
+      "strength": 0.45,
+      "radius": 0.6,
+      "softKnee": 0.5,
+      "quality": {
+        "high": {
+          "enabled": true,
+          "strength": 0.55,
+          "radius": 0.7,
+          "mipLevels": 5
+        },
+        "medium": {
+          "enabled": true,
+          "strength": 0.35,
+          "radius": 0.5,
+          "mipLevels": 3
+        }
+      },
+      "note": "Threshold in linear HDR; neon (id 8), explosions, afterburners and streetlights (id 15) exceed it, sunlit glass does not."
+    },
+    "tonemapping": {
+      "operator": "ACESFilmic",
+      "exposure": 0.95,
+      "gamma": 2.2,
+      "whitePoint": 11.2,
+      "saturation": 1.05,
+      "exposureAdaptation": {
+        "enabled": true,
+        "minExposure": 0.75,
+        "maxExposure": 1.15,
+        "speedPerSec": 1.5
+      }
+    }
+  },
+  "materials": [
+    {
+      "id": 1,
+      "name": "柏油路面",
+      "nameEn": "Asphalt Road",
+      "hex": "#3A3D42",
+      "roughness": 0.88,
+      "metalness": 0.0,
+      "reflectivity": 0.12,
+      "emissive": "#000000",
+      "hp": 60,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.04,
+      "wetSheenReflectivity": 0.35,
+      "laneMarkingHex": "#E8C547",
+      "voxelHint": "Road layer is voxel y=4; markings are a 0.25 m decal mask, not voxels. Debris on destruction: dark chips #2B2D31."
+    },
+    {
+      "id": 2,
+      "name": "斑马线/人行道",
+      "nameEn": "Crosswalk / Sidewalk",
+      "hex": "#B9B6AD",
+      "roughness": 0.82,
+      "metalness": 0.0,
+      "reflectivity": 0.1,
+      "emissive": "#000000",
+      "hp": 80,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.05,
+      "stripeHex": "#EFEFE9",
+      "stripeWidthM": 0.5,
+      "stripePitchM": 1.0,
+      "voxelHint": "Sidewalk voxels share y=4 with road; crosswalk stripes alternate stripeHex/hex along road width 1 m pitch."
+    },
+    {
+      "id": 3,
+      "name": "钢筋混凝土",
+      "nameEn": "Reinforced Concrete",
+      "hex": "#8D8F91",
+      "roughness": 0.86,
+      "metalness": 0.02,
+      "reflectivity": 0.08,
+      "emissive": "#000000",
+      "hp": 400,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.06,
+      "rebarHex": "#4A3B32",
+      "rebarExposeBelowHpRatio": 0.35,
+      "voxelHint": "Load-bearing core/slabs. Below 35% hp reveal rebar speckle; debris chunk size 1-2 voxels."
+    },
+    {
+      "id": 4,
+      "name": "摩天楼玻璃幕墙",
+      "nameEn": "Skyscraper Glass Curtain Wall",
+      "hex": "#4E7F9A",
+      "roughness": 0.06,
+      "metalness": 0.0,
+      "reflectivity": 0.65,
+      "emissive": "#000000",
+      "hp": 25,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.03,
+      "translucent": true,
+      "opacity": 0.55,
+      "mullionHex": "#2A3036",
+      "mullionPitchM": 3.0,
+      "litWindowHex": "#FFC878",
+      "litWindowRatioDusk": 0.08,
+      "litWindowEmissiveIntensity": 1.6,
+      "shatterShardHex": "#BFE4F2",
+      "voxelHint": "Shatters first (hp 25) and drops translucent shards; ray marcher treats as thin-film: one refraction-free pass, tinted by hex*opacity."
+    },
+    {
+      "id": 5,
+      "name": "深色钢结构框架",
+      "nameEn": "Dark Steel Frame",
+      "hex": "#2E3338",
+      "roughness": 0.45,
+      "metalness": 0.85,
+      "reflectivity": 0.5,
+      "emissive": "#000000",
+      "hp": 700,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.03,
+      "rustHex": "#6A4A38",
+      "rustRatio": 0.12,
+      "voxelHint": "Beam/column frames and truss members; bends (hp stages 700/350/120) before failing; high metalness needs sky env sampling."
+    },
+    {
+      "id": 6,
+      "name": "红砖商业楼",
+      "nameEn": "Red Brick Commercial Building",
+      "hex": "#9B4A3A",
+      "roughness": 0.9,
+      "metalness": 0.0,
+      "reflectivity": 0.05,
+      "emissive": "#000000",
+      "hp": 200,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.1,
+      "mortarHex": "#B8AFA2",
+      "brickPatternM": [
+        0.5,
+        0.25
+      ],
+      "voxelHint": "Per-voxel brick/mortar pattern in shader (no extra voxels). Crumbles into 0.5 m chunks."
+    },
+    {
+      "id": 7,
+      "name": "暖灰办公楼外墙",
+      "nameEn": "Warm Gray Office Facade",
+      "hex": "#A89F91",
+      "roughness": 0.78,
+      "metalness": 0.0,
+      "reflectivity": 0.1,
+      "emissive": "#000000",
+      "hp": 260,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.05,
+      "windowBandHex": "#3C4650",
+      "windowBandRatio": 0.45,
+      "voxelHint": "Precast panel facade with horizontal window band; every 3rd floor slightly darker spandrel."
+    },
+    {
+      "id": 8,
+      "name": "霓虹/发光广告牌",
+      "nameEn": "Neon / Emissive Billboard",
+      "hex": "#1A1C22",
+      "roughness": 0.35,
+      "metalness": 0.2,
+      "reflectivity": 0.3,
+      "emissive": "#FF2E88",
+      "hp": 30,
+      "explosive": false,
+      "emissiveIntensity": 3.5,
+      "neonPaletteHex": [
+        "#FF2E88",
+        "#00E5FF",
+        "#FFC400",
+        "#7CFF4D"
+      ],
+      "flickerHz": 0.8,
+      "flickerDepth": 0.12,
+      "flammable": false,
+      "colorJitter": 0.0,
+      "voxelHint": "Emissive feeds Bloom (threshold 1.0). Pick palette entry by hash(x,z); sparks burst on destruction."
+    },
+    {
+      "id": 9,
+      "name": "木质脚手架",
+      "nameEn": "Wooden Scaffolding",
+      "hex": "#A9794B",
+      "roughness": 0.85,
+      "metalness": 0.0,
+      "reflectivity": 0.04,
+      "emissive": "#000000",
+      "hp": 50,
+      "explosive": false,
+      "flammable": true,
+      "burnTimeSec": 12.0,
+      "charHex": "#2A1F18",
+      "colorJitter": 0.12,
+      "voxelHint": "Planks/poles at 1 voxel pitch; burns (flame spreads to neighbours) and collapses quickly."
+    },
+    {
+      "id": 10,
+      "name": "屋顶空调设备",
+      "nameEn": "Rooftop HVAC Equipment",
+      "hex": "#A7B0B5",
+      "roughness": 0.5,
+      "metalness": 0.6,
+      "reflectivity": 0.3,
+      "emissive": "#000000",
+      "hp": 90,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.05,
+      "fanGrillHex": "#2B3035",
+      "accentHex": "#D2D8DB",
+      "voxelHint": "Roof boxes 2x2x1.5 voxels; fan grill darker; pop off as debris when roof hit."
+    },
+    {
+      "id": 11,
+      "name": "公园草坪与树木",
+      "nameEn": "Park Lawn & Trees",
+      "hex": "#5C9440",
+      "roughness": 0.95,
+      "metalness": 0.0,
+      "reflectivity": 0.03,
+      "emissive": "#000000",
+      "hp": 20,
+      "explosive": false,
+      "flammable": true,
+      "burnTimeSec": 6.0,
+      "treeLeafHex": "#3F7A33",
+      "treeLeafAutumnHex": "#C98A2B",
+      "trunkHex": "#5A3F2A",
+      "colorJitter": 0.14,
+      "voxelHint": "Lawn voxel at y=4 (hex); tree trunk 1x1 (trunkHex) + leaf blob radius 3-5 voxels (treeLeafHex)."
+    },
+    {
+      "id": 12,
+      "name": "高架桥墩",
+      "nameEn": "Viaduct Pier",
+      "hex": "#7C7D80",
+      "roughness": 0.8,
+      "metalness": 0.02,
+      "reflectivity": 0.07,
+      "emissive": "#000000",
+      "hp": 600,
+      "explosive": false,
+      "flammable": false,
+      "colorJitter": 0.04,
+      "stainHex": "#5E5F62",
+      "voxelHint": "4x4 voxel pier columns, vertical stain streaks; loss of pier drops its span (structural dependency)."
+    },
+    {
+      "id": 13,
+      "name": "红色危险油桶/油罐车",
+      "nameEn": "Red Hazard Oil Drum / Tanker",
+      "hex": "#C8321F",
+      "roughness": 0.45,
+      "metalness": 0.6,
+      "reflectivity": 0.35,
+      "emissive": "#000000",
+      "hp": 40,
+      "explosive": true,
+      "blastRadius": 9.0,
+      "blastDamage": 220,
+      "flammable": true,
+      "burnTimeSec": 8.0,
+      "stripeHex": "#F2F2EE",
+      "hazardLabelHex": "#FFB000",
+      "fireballHex": "#FF7A1A",
+      "colorJitter": 0.05,
+      "chainDelaySec": [
+        0.15,
+        0.6
+      ],
+      "voxelHint": "blastRadius in voxels (=meters). Fireball + shock wave removes voxels weighted by (1 - d/R)*blastDamage vs hp."
+    },
+    {
+      "id": 14,
+      "name": "工业燃气储罐",
+      "nameEn": "Industrial Gas Storage Tank",
+      "hex": "#D9D6CE",
+      "roughness": 0.4,
+      "metalness": 0.7,
+      "reflectivity": 0.45,
+      "emissive": "#000000",
+      "hp": 160,
+      "explosive": true,
+      "blastRadius": 22.0,
+      "blastDamage": 600,
+      "flammable": true,
+      "burnTimeSec": 15.0,
+      "stripeHex": "#E8A200",
+      "fireballHex": "#FF9A2E",
+      "colorJitter": 0.03,
+      "chainDelaySec": [
+        0.4,
+        1.4
+      ],
+      "voxelHint": "Cylinder/sphere r=9-11 voxels. Rupture creates large fireball + shock ring; strongest chain-reaction source."
+    },
+    {
+      "id": 15,
+      "name": "桥梁路灯",
+      "nameEn": "Bridge Streetlight",
+      "hex": "#4A5057",
+      "roughness": 0.4,
+      "metalness": 0.8,
+      "reflectivity": 0.4,
+      "emissive": "#FFD9A0",
+      "hp": 45,
+      "explosive": false,
+      "emissiveIntensity": 2.4,
+      "lampColorTempK": 2700,
+      "flammable": false,
+      "colorJitter": 0.02,
+      "poleHeightM": 12,
+      "spacingM": 16,
+      "voxelHint": "1x1 pole with 2x1 lamp head; lamp emissive on at dusk, Bloom source; poles snap and fall as one rigid chunk."
+    },
+    {
+      "id": 16,
+      "name": "焦黑弹坑残留",
+      "nameEn": "Scorched Crater Residue",
+      "hex": "#1A1816",
+      "roughness": 0.95,
+      "metalness": 0.0,
+      "reflectivity": 0.02,
+      "emissive": "#FF4A12",
+      "hp": 30,
+      "explosive": false,
+      "emissiveIntensity": 0.35,
+      "emberDecaySec": 18.0,
+      "flammable": false,
+      "colorJitter": 0.1,
+      "ashHex": "#3A3633",
+      "voxelHint": "Replaces ground voxels after blasts; embers (emissive) fade to 0 over emberDecaySec, then ash."
+    }
+  ]
+}

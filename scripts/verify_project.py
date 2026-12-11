@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Static verification for MetroRaze XcodeGen + Metal + Swift project."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ART_SRC = Path("/workspace/metro-raze-art")
+ERRORS: list[str] = []
+WARNINGS: list[str] = []
+
+
+def err(msg: str) -> None:
+    ERRORS.append(msg)
+
+
+def warn(msg: str) -> None:
+    WARNINGS.append(msg)
+
+
+def load_yaml(path: Path):
+    try:
+        import yaml  # type: ignore
+    except Exception:
+        # Minimal fallback for project.yml / workflow sanity
+        text = path.read_text()
+        if path.name.endswith((".yml", ".yaml")) and ":" not in text:
+            err(f"{path}: does not look like YAML")
+        return {"_raw": text}
+    try:
+        return yaml.safe_load(path.read_text())
+    except Exception as e:
+        err(f"YAML parse failed for {path}: {e}")
+        return None
+
+
+def check_yaml() -> None:
+    proj = ROOT / "project.yml"
+    wf = ROOT / ".github/workflows/build-ipa.yml"
+    if not proj.exists():
+        err("missing project.yml")
+        return
+    data = load_yaml(proj)
+    if not isinstance(data, dict):
+        return
+    if data.get("name") != "MetroRaze" and "_raw" not in data:
+        err("project.yml name != MetroRaze")
+    settings = (data.get("settings") or {}).get("base") or {}
+    if "_raw" not in data:
+        if str(settings.get("SWIFT_VERSION", "")).strip('"') not in ("5.9", "5.10"):
+            # allow nested target settings
+            pass
+        targets = data.get("targets") or {}
+        if "MetroRaze" not in targets:
+            err("project.yml missing MetroRaze target")
+        else:
+            t = targets["MetroRaze"]
+            tsettings = ((t.get("settings") or {}).get("base")) or {}
+            if tsettings.get("PRODUCT_BUNDLE_IDENTIFIER") != "com.mark.metroraze":
+                err("bundle id != com.mark.metroraze")
+            if "SWIFT_OBJC_BRIDGING_HEADER" not in tsettings:
+                err("missing SWIFT_OBJC_BRIDGING_HEADER")
+            deps = t.get("dependencies") or []
+            names = [d.get("sdk") for d in deps if isinstance(d, dict)]
+            for need in ("Metal.framework", "MetalKit.framework", "MetalFX.framework", "UIKit.framework"):
+                if need not in names:
+                    err(f"missing dependency {need}")
+    if not wf.exists():
+        err("missing .github/workflows/build-ipa.yml")
+        return
+    w = load_yaml(wf)
+    if isinstance(w, dict) and "_raw" not in w:
+        jobs = w.get("jobs") or {}
+        if "build" not in jobs:
+            err("workflow missing build job")
+        else:
+            runs = jobs["build"].get("runs-on")
+            if runs != "macos-15":
+                err(f"runs-on should be macos-15, got {runs}")
+        perms = w.get("permissions") or {}
+        if perms.get("contents") != "write":
+            warn("workflow permissions.contents != write")
+
+
+def check_shared_types() -> None:
+    h = ROOT / "App/Shaders/SharedTypes.h"
+    if not h.exists():
+        err("missing SharedTypes.h")
+        return
+    text = h.read_text()
+    for token in ("FrameUniforms", "MaterialGPU", "ParticleGPU", "EntityInstanceGPU", "MR_WORLD_X"):
+        if token not in text:
+            err(f"SharedTypes.h missing {token}")
+    if "SIMD3" in text or "float3" in text or "packed_float3" in text:
+        # allow comments only
+        for i, line in enumerate(text.splitlines(), 1):
+            if line.strip().startswith("//"):
+                continue
+            if "SIMD3" in line or re.search(r"\bfloat3\b", line) or "packed_float3" in line:
+                err(f"SharedTypes.h line {i}: forbidden float3/SIMD3 in shared layout")
+    # Struct field pairs for Swift/Metal
+    structs = re.findall(r"typedef struct \{([^}]+)\} (\w+);", text, re.S)
+    print(f"  SharedTypes structs: {', '.join(s for _, s in structs)}")
+
+
+def check_shader_entrypoints() -> None:
+    expected = {
+        "voxel_vs", "voxel_fs",
+        "particle_simulate", "particle_vs", "particle_fs",
+        "entity_vs", "entity_fs",
+        "post_vs", "bloom_threshold_fs", "bloom_downsample_fs", "bloom_upsample_fs",
+        "composite_fs", "upsample_fallback_fs",
+    }
+    metal_files = list((ROOT / "App/Shaders").glob("*.metal"))
+    if not metal_files:
+        err("no .metal files")
+        return
+    found: set[str] = set()
+    for f in metal_files:
+        text = f.read_text()
+        if '#include "SharedTypes.h"' not in text and f.name != "Common.metal":
+            # Entity/Post/Particles/Voxel should include
+            if f.name in ("VoxelRaymarch.metal", "Particles.metal", "EntityRaster.metal", "PostProcess.metal"):
+                if "SharedTypes.h" not in text:
+                    err(f"{f.name} missing SharedTypes.h include")
+        for m in re.finditer(r"(?:vertex|fragment|kernel)\s+\S+\s+(\w+)\s*\(", text):
+            found.add(m.group(1))
+    missing = expected - found
+    if missing:
+        err(f"Metal entry points missing: {sorted(missing)}")
+    # Swift makeFunction names
+    swift_text = ""
+    for f in (ROOT / "App/Sources").rglob("*.swift"):
+        swift_text += f.read_text() + "\n"
+    for name in sorted(expected):
+        if f'makeFunction(name: "{name}")' not in swift_text and name not in ("rt_reflection_probe",):
+            # Some may be string-built; search soft
+            if f'"{name}"' not in swift_text:
+                warn(f"Swift may not reference shader '{name}' via makeFunction")
+
+
+def check_assets() -> None:
+    icon = ROOT / "App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+    contents = ROOT / "App/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json"
+    if not icon.exists():
+        err("missing AppIcon-1024.png")
+        return
+    if not contents.exists():
+        err("missing AppIcon Contents.json")
+    try:
+        from PIL import Image
+        im = Image.open(icon)
+        if im.size != (1024, 1024):
+            err(f"AppIcon size {im.size} != 1024x1024")
+        if im.mode != "RGB":
+            err(f"AppIcon mode {im.mode} != RGB (actool rejects alpha)")
+    except Exception as e:
+        warn(f"PIL check skipped: {e}")
+    sha = hashlib.sha256(icon.read_bytes()).hexdigest()
+    print(f"  AppIcon sha256={sha}")
+    if ART_SRC.exists():
+        src_icon = ART_SRC / "icons/AppIcon-1024.png"
+        if src_icon.exists():
+            src_sha = hashlib.sha256(src_icon.read_bytes()).hexdigest()
+            if src_sha != sha:
+                err("AppIcon SHA mismatch vs /workspace/metro-raze-art")
+            else:
+                print("  AppIcon matches metro-raze-art")
+        for name in ("palette.json", "city-spec.json", "hud-spec.md"):
+            bundled = ROOT / "App/Resources/Art" / name
+            art = ART_SRC / name
+            if not bundled.exists():
+                err(f"missing bundled Art/{name}")
+            elif art.exists() and bundled.read_bytes() != art.read_bytes():
+                warn(f"Art/{name} differs from metro-raze-art (run scripts/sync_art.sh)")
+    else:
+        warn("metro-raze-art not present on disk")
+
+
+def check_info_plist() -> None:
+    plist = ROOT / "App/Resources/Info.plist"
+    if not plist.exists():
+        err("missing Info.plist")
+        return
+    text = plist.read_text()
+    for key in (
+        "UIStatusBarHidden",
+        "CADisableMinimumFrameDurationOnPhone",
+        "UIRequiresFullScreen",
+        "UIInterfaceOrientationLandscapeLeft",
+        "UIInterfaceOrientationLandscapeRight",
+        "UILaunchScreen",
+        "CFBundleDisplayName",
+    ):
+        if key not in text:
+            err(f"Info.plist missing {key}")
+
+
+def check_bridging() -> None:
+    bh = ROOT / "App/Shaders/MetroRaze-Bridging-Header.h"
+    if not bh.exists() or "SharedTypes.h" not in bh.read_text():
+        err("bridging header missing or incomplete")
+
+
+def try_clang_metal_preprocess() -> None:
+    clang = subprocess.run(["which", "clang"], capture_output=True, text=True)
+    if clang.returncode != 0:
+        warn("clang not available; skip metal preprocess")
+        return
+    # Metal headers aren't on Linux; just ensure files parse as text with matched braces
+    for f in (ROOT / "App/Shaders").glob("*.metal"):
+        text = f.read_text()
+        if text.count("{") != text.count("}"):
+            err(f"{f.name}: unbalanced braces")
+        if text.count("(") != text.count(")"):
+            warn(f"{f.name}: unbalanced parentheses (may be false positive)")
+
+
+def try_swift_typecheck(skip: bool) -> None:
+    if skip:
+        print("  swiftc typecheck skipped (--skip-swiftc)")
+        return
+    tools = Path("/workspace/metro-raze-ios-tools")
+    swiftc = tools / "swift-5.10.1-RELEASE-ubuntu22.04/usr/bin/swiftc"
+    rd = tools / "rd"
+    sdk = Path("/workspace/teardown-ios-probe/sdk/theos-sdks/iPhoneOS16.5.sdk")
+    if not swiftc.exists() or not rd.exists() or not sdk.exists():
+        warn("Linux iOS swiftc toolchain incomplete; skip typecheck")
+        return
+    sources = sorted((ROOT / "App/Sources").rglob("*.swift"))
+    if not sources:
+        err("no Swift sources")
+        return
+    cmd = [
+        str(swiftc), "-typecheck",
+        "-resource-dir", str(rd),
+        "-target", "arm64-apple-ios16.0",
+        "-sdk", str(sdk),
+        "-import-objc-header", str(ROOT / "App/Shaders/MetroRaze-Bridging-Header.h"),
+        "-I", str(ROOT / "App/Shaders"),
+        "-module-cache-path", str(tools / "mc-metro"),
+        "-parse-as-library",
+    ] + [str(s) for s in sources]
+    print("  running swiftc -typecheck on", len(sources), "files…")
+    env = os.environ.copy()
+    env["PATH"] = str(swiftc.parent) + ":" + env.get("PATH", "")
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        # Filter known Linux SDK false positives if any
+        err("swiftc typecheck failed:\n" + (r.stderr or r.stdout)[-4000:])
+    else:
+        print("  swiftc typecheck OK")
+
+
+def check_source_inventory() -> None:
+    swift = list((ROOT / "App/Sources").rglob("*.swift"))
+    metal = list((ROOT / "App/Shaders").glob("*.metal"))
+    print(f"  Swift files: {len(swift)}")
+    print(f"  Metal files: {len(metal)}")
+    if len(swift) < 10:
+        err("too few Swift sources")
+    if len(metal) < 3:
+        err("too few Metal shaders")
+    required = [
+        "App/Sources/App/MetroRazeApp.swift",
+        "App/Sources/Engine/Renderer.swift",
+        "App/Sources/World/VoxelWorld.swift",
+        "App/Sources/Game/GameSession.swift",
+        "App/Shaders/VoxelRaymarch.metal",
+        "App/Shaders/Particles.metal",
+        "App/Shaders/PostProcess.metal",
+        "scripts/sync_art.sh",
+        "scripts/verify_project.py",
+    ]
+    for rel in required:
+        if not (ROOT / rel).exists():
+            err(f"missing {rel}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--skip-swiftc", action="store_true")
+    args = ap.parse_args()
+    print("MetroRaze verify_project")
+    print(" root:", ROOT)
+    check_source_inventory()
+    check_yaml()
+    check_info_plist()
+    check_bridging()
+    check_shared_types()
+    check_shader_entrypoints()
+    check_assets()
+    try_clang_metal_preprocess()
+    try_swift_typecheck(skip=args.skip_swiftc)
+    print()
+    for w in WARNINGS:
+        print("WARN:", w)
+    for e in ERRORS:
+        print("ERROR:", e)
+    if ERRORS:
+        print(f"FAILED with {len(ERRORS)} error(s), {len(WARNINGS)} warning(s)")
+        return 1
+    print(f"OK — {len(WARNINGS)} warning(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

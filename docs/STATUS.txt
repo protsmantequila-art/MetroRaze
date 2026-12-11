@@ -1,0 +1,5 @@
+MetroRaze iOS project READY for GitHub push + macos-15 Actions.
+Path: /workspace/metro-raze-ios
+Art synced from /workspace/metro-raze-art (palette, city-spec, hud-spec, AppIcon SHA 00896a08…)
+verify_project.py: OK (incl. swiftc -typecheck on Linux vs iPhoneOS16.5.sdk)
+Not run: real Xcode metallib / device.

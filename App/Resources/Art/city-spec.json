@@ -1,0 +1,3065 @@
+{
+  "schemaVersion": 1,
+  "project": "MetroRaze",
+  "coordinateSystem": {
+    "voxelSizeM": 1.0,
+    "axes": "x east, y up, z south",
+    "upAxis": "Y",
+    "gridSize": [
+      512,
+      128,
+      512
+    ],
+    "xRange": [
+      0,
+      511
+    ],
+    "yRange": [
+      0,
+      127
+    ],
+    "zRange": [
+      0,
+      511
+    ],
+    "seaLevelVoxels": [
+      0,
+      3
+    ],
+    "waterSurfaceY": 3.0,
+    "roadBaseY": 4,
+    "cityCenter": [
+      255.5,
+      255.5
+    ],
+    "note": "Destructible core = 512 x 128 x 512 voxels; everything outside is non-destructible bay and sky."
+  },
+  "outerBay": {
+    "extentFromCenterM": 650,
+    "water": {
+      "shallowHex": "#2C7A8C",
+      "deepHex": "#0E3A52",
+      "foamHex": "#E8F4F2",
+      "horizonHex": "#F2A267",
+      "absorptionDepthM": 18
+    },
+    "waves": {
+      "amplitudeM": 0.35,
+      "wavelengthM": [
+        24,
+        9
+      ],
+      "speedMps": 1.2,
+      "normalScrollSpeed": 0.04,
+      "choppiness": 0.35
+    },
+    "reflection": {
+      "mode": "analytic_plane_with_sky_fallback",
+      "fresnelF0": 0.02,
+      "maxSteps": {
+        "high": 64,
+        "medium": 24
+      },
+      "sunGlintExponent": 900
+    },
+    "airWall": {
+      "shape": "axis_aligned_square_around_city_center",
+      "halfExtentFromCenterM": 650,
+      "triggersForcedReturnAt": 650,
+      "hardClampM": 820,
+      "hudWarnDistanceM": 480,
+      "hudCriticalDistanceM": 560,
+      "fighterReturnTurnRadiusM": 150,
+      "visual": {
+        "fadeToHex": "#F0A868",
+        "gridHex": "#FFB000",
+        "gridAlpha": 0.18,
+        "startFadeM": 600
+      },
+      "note": "Distance = max(|x-255.5|, |z-255.5|). Fighter control assist banks into a 150 m radius return arc after crossing 650 m, max overshoot ~150 m < 820 m hard clamp."
+    },
+    "skyAboveCityM": 400
+  },
+  "zones": [
+    {
+      "id": "cbd_skyscrapers",
+      "name": "CBD 摩天大楼群 (CBD Skyscrapers)",
+      "bounds": {
+        "min": [
+          176,
+          4,
+          24
+        ],
+        "max": [
+          335,
+          119,
+          159
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        60,
+        115
+      ],
+      "buildingDensity": 0.62,
+      "style": {
+        "floorHeightM": 4,
+        "glassRatio": [
+          0.7,
+          0.88
+        ],
+        "facadeRhythm": "3 m mullion pitch, 1 spandrel band every 3 floors",
+        "towerFootprintM": [
+          24,
+          24
+        ],
+        "streetWidthM": [
+          11,
+          34
+        ],
+        "podiumHeightM": 8,
+        "setbacks": "landmarks step back 4 m at 60% and 85% height",
+        "rooftopHvac": {
+          "countPerTower": [
+            2,
+            5
+          ],
+          "materialId": 10
+        },
+        "billboards": {
+          "materialId": 8,
+          "densityPerTower": 0.5,
+          "minHeightM": 80
+        },
+        "neonDensity": 0.12,
+        "litWindowRatioDusk": 0.08,
+        "antennaHeightM": [
+          6,
+          18
+        ]
+      },
+      "materialIds": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        10
+      ],
+      "towers": [
+        {
+          "id": "cbd_tower_spire",
+          "name": "Meridian Spire",
+          "kind": "tower",
+          "landmark": true,
+          "role": "axis_terminus_supertall",
+          "bounds": {
+            "min": [
+              244,
+              4,
+              30
+            ],
+            "max": [
+              267,
+              119,
+              53
+            ]
+          },
+          "heightMeters": 115,
+          "glassRatio": 0.88,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "crownHeightM": 14,
+          "taper": "stepped_setback_x3",
+          "note": "North terminus of the CBD axis avenue; tallest destructible structure (top y=119)."
+        },
+        {
+          "id": "cbd_tower_r1a",
+          "name": "CBD Tower R1A",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              180,
+              4,
+              28
+            ],
+            "max": [
+              203,
+              76,
+              51
+            ]
+          },
+          "heightMeters": 72,
+          "glassRatio": 0.79,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r1b",
+          "name": "CBD Tower R1B",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              215,
+              4,
+              28
+            ],
+            "max": [
+              238,
+              88,
+              51
+            ]
+          },
+          "heightMeters": 84,
+          "glassRatio": 0.73,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r1c",
+          "name": "CBD Tower R1C",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              273,
+              4,
+              28
+            ],
+            "max": [
+              296,
+              82,
+              51
+            ]
+          },
+          "heightMeters": 78,
+          "glassRatio": 0.76,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r1d",
+          "name": "CBD Tower R1D",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              308,
+              4,
+              28
+            ],
+            "max": [
+              331,
+              70,
+              51
+            ]
+          },
+          "heightMeters": 66,
+          "glassRatio": 0.82,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r2a",
+          "name": "CBD Tower R2A",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              180,
+              4,
+              66
+            ],
+            "max": [
+              203,
+              94,
+              89
+            ]
+          },
+          "heightMeters": 90,
+          "glassRatio": 0.7,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r2b",
+          "name": "Aurora Tower West",
+          "kind": "tower",
+          "landmark": true,
+          "role": "landmark_supertall",
+          "bounds": {
+            "min": [
+              215,
+              4,
+              66
+            ],
+            "max": [
+              238,
+              108,
+              89
+            ]
+          },
+          "heightMeters": 104,
+          "glassRatio": 0.84,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r2c",
+          "name": "Aurora Tower East",
+          "kind": "tower",
+          "landmark": true,
+          "role": "landmark_supertall",
+          "bounds": {
+            "min": [
+              273,
+              4,
+              66
+            ],
+            "max": [
+              296,
+              102,
+              89
+            ]
+          },
+          "heightMeters": 98,
+          "glassRatio": 0.84,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r2d",
+          "name": "CBD Tower R2D",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              308,
+              4,
+              66
+            ],
+            "max": [
+              331,
+              64,
+              89
+            ]
+          },
+          "heightMeters": 60,
+          "glassRatio": 0.7,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r3a",
+          "name": "CBD Tower R3A",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              180,
+              4,
+              104
+            ],
+            "max": [
+              203,
+              70,
+              127
+            ]
+          },
+          "heightMeters": 66,
+          "glassRatio": 0.82,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r3b",
+          "name": "CBD Tower R3B",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              215,
+              4,
+              104
+            ],
+            "max": [
+              238,
+              86,
+              127
+            ]
+          },
+          "heightMeters": 82,
+          "glassRatio": 0.74,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r3c",
+          "name": "CBD Tower R3C",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              273,
+              4,
+              104
+            ],
+            "max": [
+              296,
+              92,
+              127
+            ]
+          },
+          "heightMeters": 88,
+          "glassRatio": 0.71,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10,
+            8
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        },
+        {
+          "id": "cbd_tower_r3d",
+          "name": "CBD Tower R3D",
+          "kind": "tower",
+          "landmark": false,
+          "role": "office_tower",
+          "bounds": {
+            "min": [
+              308,
+              4,
+              104
+            ],
+            "max": [
+              331,
+              74,
+              127
+            ]
+          },
+          "heightMeters": 70,
+          "glassRatio": 0.8,
+          "materialIds": [
+            4,
+            5,
+            3,
+            10
+          ],
+          "note": "Glass curtain wall tower; 2 m deep crown HVAC box cluster."
+        }
+      ],
+      "podiums": [
+        {
+          "id": "cbd_podium_west",
+          "name": "Forecourt Podium West",
+          "kind": "podium",
+          "bounds": {
+            "min": [
+              176,
+              4,
+              132
+            ],
+            "max": [
+              243,
+              12,
+              159
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            4,
+            8
+          ],
+          "note": "Retail podium; roof top y=12 aligns with viaduct deck."
+        },
+        {
+          "id": "cbd_podium_east",
+          "name": "Forecourt Podium East",
+          "kind": "podium",
+          "bounds": {
+            "min": [
+              268,
+              4,
+              132
+            ],
+            "max": [
+              335,
+              12,
+              159
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            4,
+            8
+          ],
+          "note": "Mirror of west podium; open 24 m gap between arms carries the axis avenue."
+        }
+      ],
+      "landmarks": [
+        "cbd_tower_spire",
+        "cbd_tower_r2b",
+        "cbd_tower_r2c"
+      ],
+      "landmarkNotes": "Meridian Spire (115 m), Aurora Tower West (104 m), Aurora Tower East (98 m): 95-115 m landmarks.",
+      "destructionHighlights": [
+        "Topple the Spire onto the axis avenue (crown mass ~12% of height)",
+        "Glass curtain walls shatter first, exposing steel frames (id 5) that bend before collapse",
+        "Podium arms are the structural base of the viaduct deck landing"
+      ]
+    },
+    {
+      "id": "cross_river_bridge_viaduct",
+      "name": "跨河大桥与高架路 (Cross-River Bridge & Viaduct)",
+      "bounds": {
+        "min": [
+          232,
+          4,
+          160
+        ],
+        "max": [
+          279,
+          78,
+          259
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        8,
+        74
+      ],
+      "buildingDensity": 0.05,
+      "style": {
+        "deckTopY": 12,
+        "deckWidthM": 40,
+        "carriagewayWidthM": 18,
+        "medianM": 4,
+        "barrierHeightM": 1,
+        "type": "3-span cable-stayed steel truss + concrete approach viaduct",
+        "spansM": [
+          16,
+          19,
+          41,
+          16
+        ],
+        "pierStationsZ": [
+          165.5,
+          181.5,
+          201,
+          242,
+          257.5
+        ],
+        "pylonHeightAboveDeckM": 66,
+        "cableHex": "#C9CDD1",
+        "steelHex": "#2E3338",
+        "streetlightMaterialId": 15,
+        "streetlightSpacingM": 16,
+        "riverClearanceM": 9
+      },
+      "materialIds": [
+        1,
+        2,
+        3,
+        5,
+        12,
+        15
+      ],
+      "structures": [
+        {
+          "id": "bv_deck",
+          "name": "Bridge & Viaduct Deck",
+          "kind": "deck",
+          "bounds": {
+            "min": [
+              236,
+              4,
+              160
+            ],
+            "max": [
+              275,
+              12,
+              259
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            5
+          ],
+          "note": "2 x 18 m carriageways + 4 m median; deck top y=12"
+        },
+        {
+          "id": "bv_pier_w1",
+          "name": "Pier W1",
+          "kind": "pier",
+          "bounds": {
+            "min": [
+              238,
+              4,
+              164
+            ],
+            "max": [
+              241,
+              12,
+              167
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            12
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pier_e1",
+          "name": "Pier E1",
+          "kind": "pier",
+          "bounds": {
+            "min": [
+              270,
+              4,
+              164
+            ],
+            "max": [
+              273,
+              12,
+              167
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            12
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pier_w2",
+          "name": "Pier W2",
+          "kind": "pier",
+          "bounds": {
+            "min": [
+              238,
+              4,
+              180
+            ],
+            "max": [
+              241,
+              12,
+              183
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            12
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pier_e2",
+          "name": "Pier E2",
+          "kind": "pier",
+          "bounds": {
+            "min": [
+              270,
+              4,
+              180
+            ],
+            "max": [
+              273,
+              12,
+              183
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            12
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pier_w3",
+          "name": "Pier W3",
+          "kind": "pier",
+          "bounds": {
+            "min": [
+              238,
+              4,
+              256
+            ],
+            "max": [
+              241,
+              12,
+              259
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            12
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pier_e3",
+          "name": "Pier E3",
+          "kind": "pier",
+          "bounds": {
+            "min": [
+              270,
+              4,
+              256
+            ],
+            "max": [
+              273,
+              12,
+              259
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            12
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pylon_nw",
+          "name": "Pylon NW",
+          "kind": "pylon",
+          "bounds": {
+            "min": [
+              233,
+              4,
+              200
+            ],
+            "max": [
+              235,
+              78,
+              202
+            ]
+          },
+          "heightMeters": 74,
+          "materialIds": [
+            5
+          ],
+          "note": "H-pylon leg (cable-stayed)"
+        },
+        {
+          "id": "bv_pylon_ne",
+          "name": "Pylon NE",
+          "kind": "pylon",
+          "bounds": {
+            "min": [
+              276,
+              4,
+              200
+            ],
+            "max": [
+              278,
+              78,
+              202
+            ]
+          },
+          "heightMeters": 74,
+          "materialIds": [
+            5
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pylon_sw",
+          "name": "Pylon SW",
+          "kind": "pylon",
+          "bounds": {
+            "min": [
+              233,
+              4,
+              241
+            ],
+            "max": [
+              235,
+              78,
+              243
+            ]
+          },
+          "heightMeters": 74,
+          "materialIds": [
+            5
+          ],
+          "note": ""
+        },
+        {
+          "id": "bv_pylon_se",
+          "name": "Pylon SE",
+          "kind": "pylon",
+          "bounds": {
+            "min": [
+              276,
+              4,
+              241
+            ],
+            "max": [
+              278,
+              78,
+              243
+            ]
+          },
+          "heightMeters": 74,
+          "materialIds": [
+            5
+          ],
+          "note": ""
+        }
+      ],
+      "landmarks": [
+        "bv_pylon_nw",
+        "bv_pylon_ne",
+        "bv_pylon_sw",
+        "bv_pylon_se"
+      ],
+      "connections": {
+        "north": "cbd_podium_west/east roof level via 12 m deck at z=160",
+        "south": "tank_boulevard viaduct descent ramps from z=260",
+        "underpass": [
+          "cbd axis avenue x=248..263",
+          "riverside drives z=184..199 and 244..255"
+        ]
+      },
+      "destructionHighlights": [
+        "Cutting a pylon drops the main span into the river",
+        "Pier loss collapses its span (structural dependency)",
+        "Streetlights cascade off the deck"
+      ]
+    },
+    {
+      "id": "commercial_district",
+      "name": "商业街 (Commercial District)",
+      "bounds": {
+        "min": [
+          8,
+          4,
+          24
+        ],
+        "max": [
+          167,
+          38,
+          183
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        14,
+        34
+      ],
+      "buildingDensity": 0.74,
+      "style": {
+        "floorHeightM": 3.5,
+        "lotSizeM": [
+          24,
+          36
+        ],
+        "streetWidthM": 12,
+        "brickRatio": 0.45,
+        "officeRatio": 0.35,
+        "glassRatio": [
+          0.2,
+          0.45
+        ],
+        "facadeRhythm": "2 m pilasters, shop-front ground floor 5 m",
+        "rooftopHvac": {
+          "countPerBuilding": [
+            1,
+            3
+          ],
+          "materialId": 10
+        },
+        "neonDensity": 0.55,
+        "scaffoldingCoverage": 0.18,
+        "crosswalks": "every intersection, 1 m stripes (id 2)"
+      },
+      "materialIds": [
+        2,
+        6,
+        7,
+        8,
+        9,
+        10,
+        1
+      ],
+      "structures": [
+        {
+          "id": "com_brick_arcade",
+          "name": "Red Brick Arcade",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              12,
+              4,
+              28
+            ],
+            "max": [
+              43,
+              28,
+              59
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            6,
+            2,
+            8
+          ],
+          "note": "Arcade with neon fascia"
+        },
+        {
+          "id": "com_scaffold_block",
+          "name": "Scaffolded Renovation Block",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              48,
+              4,
+              28
+            ],
+            "max": [
+              71,
+              34,
+              51
+            ]
+          },
+          "heightMeters": 30,
+          "materialIds": [
+            6,
+            9,
+            8
+          ],
+          "note": "Wooden scaffolding wrap on 3 sides"
+        },
+        {
+          "id": "com_neon_row",
+          "name": "Neon Row",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              96,
+              4,
+              30
+            ],
+            "max": [
+              131,
+              24,
+              61
+            ]
+          },
+          "heightMeters": 20,
+          "materialIds": [
+            6,
+            8,
+            10
+          ],
+          "note": "Densest billboard cluster"
+        },
+        {
+          "id": "com_office_1",
+          "name": "Warm Office Block",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              136,
+              4,
+              30
+            ],
+            "max": [
+              163,
+              36,
+              70
+            ]
+          },
+          "heightMeters": 32,
+          "materialIds": [
+            7,
+            4,
+            10
+          ],
+          "note": "Warm gray facade, rooftop HVAC"
+        },
+        {
+          "id": "com_cinema",
+          "name": "Retro Cinema",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              96,
+              4,
+              116
+            ],
+            "max": [
+              125,
+              22,
+              147
+            ]
+          },
+          "heightMeters": 18,
+          "materialIds": [
+            6,
+            8
+          ],
+          "note": "Vertical neon marquee"
+        },
+        {
+          "id": "com_market",
+          "name": "Corner Market",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              12,
+              4,
+              116
+            ],
+            "max": [
+              43,
+              18,
+              147
+            ]
+          },
+          "heightMeters": 14,
+          "materialIds": [
+            6,
+            9,
+            2
+          ],
+          "note": "Low-rise brick with scaffolding"
+        },
+        {
+          "id": "com_office_2",
+          "name": "Gray Office Annex",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              48,
+              4,
+              120
+            ],
+            "max": [
+              71,
+              32,
+              160
+            ]
+          },
+          "heightMeters": 28,
+          "materialIds": [
+            7,
+            10
+          ],
+          "note": "Twin of office_1, lower"
+        },
+        {
+          "id": "com_hotel",
+          "name": "Harbor Hotel",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              136,
+              4,
+              116
+            ],
+            "max": [
+              163,
+              38,
+              160
+            ]
+          },
+          "heightMeters": 34,
+          "materialIds": [
+            7,
+            4,
+            8,
+            10
+          ],
+          "note": "Tallest commercial block, rooftop sign"
+        }
+      ],
+      "landmarks": [
+        "com_brick_arcade",
+        "com_scaffold_block",
+        "com_neon_row",
+        "com_office_1",
+        "com_cinema",
+        "com_market",
+        "com_office_2",
+        "com_hotel"
+      ],
+      "destructionHighlights": [
+        "Scaffolding (id 9) burns and collapses, dragging neon billboards down",
+        "Brick fronts crumble into 0.5 m chunks revealing offices",
+        "Neon Row chain-sparks from billboard to billboard"
+      ]
+    },
+    {
+      "id": "industrial_fuel_depot",
+      "name": "工业储油罐区 (Industrial Fuel Depot)",
+      "bounds": {
+        "min": [
+          344,
+          4,
+          24
+        ],
+        "max": [
+          503,
+          50,
+          183
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        3,
+        46
+      ],
+      "buildingDensity": 0.38,
+      "style": {
+        "tankDiameterM": [
+          21,
+          27
+        ],
+        "tankHeightM": [
+          16,
+          24
+        ],
+        "serviceRoadWidthM": 12,
+        "pipeRackHeightM": 8,
+        "tankerCount": 18,
+        "drumCount": 140,
+        "groundSurface": "asphalt with oil-stain darkening (hex #2B2D31 overlay 18%)",
+        "hazardStripes": "#E8A200 / #111111, 1 m pitch",
+        "neonDensity": 0.02
+      },
+      "materialIds": [
+        1,
+        3,
+        5,
+        13,
+        14
+      ],
+      "structures": [
+        {
+          "id": "gas_tank_01",
+          "name": "Gas Storage Tank 01",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              352,
+              4,
+              30
+            ],
+            "max": [
+              373,
+              28,
+              51
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            14,
+            5
+          ],
+          "note": "Cylindrical/spherical gas tank, hazard stripe"
+        },
+        {
+          "id": "gas_tank_02",
+          "name": "Gas Storage Tank 02",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              382,
+              4,
+              30
+            ],
+            "max": [
+              403,
+              28,
+              51
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            14,
+            5
+          ],
+          "note": "Cylindrical/spherical gas tank, hazard stripe"
+        },
+        {
+          "id": "gas_tank_03",
+          "name": "Gas Storage Tank 03",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              412,
+              4,
+              30
+            ],
+            "max": [
+              433,
+              28,
+              51
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            14,
+            5
+          ],
+          "note": "Cylindrical/spherical gas tank, hazard stripe"
+        },
+        {
+          "id": "gas_tank_04",
+          "name": "Gas Storage Tank 04",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              352,
+              4,
+              62
+            ],
+            "max": [
+              373,
+              28,
+              83
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            14,
+            5
+          ],
+          "note": "Cylindrical/spherical gas tank, hazard stripe"
+        },
+        {
+          "id": "gas_tank_05",
+          "name": "Gas Storage Tank 05",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              382,
+              4,
+              62
+            ],
+            "max": [
+              403,
+              28,
+              83
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            14,
+            5
+          ],
+          "note": "Cylindrical/spherical gas tank, hazard stripe"
+        },
+        {
+          "id": "gas_tank_06",
+          "name": "Gas Storage Tank 06",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              412,
+              4,
+              62
+            ],
+            "max": [
+              433,
+              28,
+              83
+            ]
+          },
+          "heightMeters": 24,
+          "materialIds": [
+            14,
+            5
+          ],
+          "note": "Cylindrical/spherical gas tank, hazard stripe"
+        },
+        {
+          "id": "oil_tank_01",
+          "name": "Oil Tank 01",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              440,
+              4,
+              30
+            ],
+            "max": [
+              467,
+              20,
+              57
+            ]
+          },
+          "heightMeters": 16,
+          "materialIds": [
+            13,
+            5
+          ],
+          "note": "Red floating-roof oil tank"
+        },
+        {
+          "id": "oil_tank_02",
+          "name": "Oil Tank 02",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              474,
+              4,
+              30
+            ],
+            "max": [
+              501,
+              20,
+              57
+            ]
+          },
+          "heightMeters": 16,
+          "materialIds": [
+            13,
+            5
+          ],
+          "note": "Red floating-roof oil tank"
+        },
+        {
+          "id": "oil_tank_03",
+          "name": "Oil Tank 03",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              440,
+              4,
+              64
+            ],
+            "max": [
+              467,
+              20,
+              91
+            ]
+          },
+          "heightMeters": 16,
+          "materialIds": [
+            13,
+            5
+          ],
+          "note": "Red floating-roof oil tank"
+        },
+        {
+          "id": "oil_tank_04",
+          "name": "Oil Tank 04",
+          "kind": "tank",
+          "bounds": {
+            "min": [
+              474,
+              4,
+              64
+            ],
+            "max": [
+              501,
+              20,
+              91
+            ]
+          },
+          "heightMeters": 16,
+          "materialIds": [
+            13,
+            5
+          ],
+          "note": "Red floating-roof oil tank"
+        },
+        {
+          "id": "pipe_rack_main",
+          "name": "Main Pipe Rack",
+          "kind": "pipe_rack",
+          "bounds": {
+            "min": [
+              344,
+              4,
+              96
+            ],
+            "max": [
+              503,
+              12,
+              99
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            5
+          ],
+          "note": "Steel pipe gallery linking tank blocks"
+        },
+        {
+          "id": "tanker_yard_a",
+          "name": "Tanker Truck Yard A",
+          "kind": "yard",
+          "bounds": {
+            "min": [
+              352,
+              4,
+              126
+            ],
+            "max": [
+              431,
+              8,
+              151
+            ]
+          },
+          "heightMeters": 4,
+          "materialIds": [
+            13
+          ],
+          "note": "18 red tanker trucks in 3 rows"
+        },
+        {
+          "id": "drum_farm",
+          "name": "Oil Drum Farm",
+          "kind": "yard",
+          "bounds": {
+            "min": [
+              440,
+              4,
+              126
+            ],
+            "max": [
+              497,
+              7,
+              170
+            ]
+          },
+          "heightMeters": 3,
+          "materialIds": [
+            13
+          ],
+          "note": "~140 stacked drums"
+        },
+        {
+          "id": "flare_stack",
+          "name": "Flare Stack",
+          "kind": "tower",
+          "bounds": {
+            "min": [
+              344,
+              4,
+              160
+            ],
+            "max": [
+              347,
+              50,
+              163
+            ]
+          },
+          "heightMeters": 46,
+          "materialIds": [
+            5
+          ],
+          "note": "Emissive flare tip (#FF9A2E)"
+        },
+        {
+          "id": "depot_control",
+          "name": "Depot Control Building",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              360,
+              4,
+              160
+            ],
+            "max": [
+              391,
+              12,
+              178
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            10
+          ],
+          "note": "Low concrete control block"
+        }
+      ],
+      "landmarks": [
+        "gas_tank_01",
+        "oil_tank_01",
+        "flare_stack"
+      ],
+      "chainReactionHotspots": [
+        {
+          "id": "hs_tanker_yard",
+          "name": "Tanker Yard A",
+          "position": [
+            392.0,
+            6,
+            139.0
+          ],
+          "blastRadius": 9,
+          "materialId": 13,
+          "links": [
+            "hs_pipe_rack_west"
+          ]
+        },
+        {
+          "id": "hs_pipe_rack_west",
+          "name": "Pipe Rack Manifold W",
+          "position": [
+            391.0,
+            8,
+            98.0
+          ],
+          "blastRadius": 6,
+          "materialId": 5,
+          "links": [
+            "hs_gas_04",
+            "hs_gas_05"
+          ]
+        },
+        {
+          "id": "hs_gas_04",
+          "name": "Gas Tank 04",
+          "position": [
+            363.0,
+            16,
+            73.0
+          ],
+          "blastRadius": 22,
+          "materialId": 14,
+          "links": [
+            "hs_gas_01",
+            "hs_gas_05"
+          ]
+        },
+        {
+          "id": "hs_gas_05",
+          "name": "Gas Tank 05",
+          "position": [
+            393.0,
+            16,
+            73.0
+          ],
+          "blastRadius": 22,
+          "materialId": 14,
+          "links": [
+            "hs_gas_02",
+            "hs_gas_06",
+            "hs_gas_04"
+          ]
+        },
+        {
+          "id": "hs_gas_01",
+          "name": "Gas Tank 01",
+          "position": [
+            363.0,
+            16,
+            41.0
+          ],
+          "blastRadius": 22,
+          "materialId": 14,
+          "links": [
+            "hs_gas_02"
+          ]
+        },
+        {
+          "id": "hs_gas_02",
+          "name": "Gas Tank 02",
+          "position": [
+            393.0,
+            16,
+            41.0
+          ],
+          "blastRadius": 22,
+          "materialId": 14,
+          "links": [
+            "hs_gas_03",
+            "hs_gas_06"
+          ]
+        },
+        {
+          "id": "hs_gas_06",
+          "name": "Gas Tank 06",
+          "position": [
+            423.0,
+            16,
+            73.0
+          ],
+          "blastRadius": 22,
+          "materialId": 14,
+          "links": [
+            "hs_gas_03",
+            "hs_oil_03"
+          ]
+        },
+        {
+          "id": "hs_gas_03",
+          "name": "Gas Tank 03",
+          "position": [
+            423.0,
+            16,
+            41.0
+          ],
+          "blastRadius": 22,
+          "materialId": 14,
+          "links": [
+            "hs_oil_01",
+            "hs_oil_03"
+          ]
+        },
+        {
+          "id": "hs_oil_01",
+          "name": "Oil Tank 01",
+          "position": [
+            454.0,
+            8,
+            44.0
+          ],
+          "blastRadius": 12,
+          "materialId": 13,
+          "links": [
+            "hs_oil_02",
+            "hs_oil_03"
+          ]
+        },
+        {
+          "id": "hs_oil_02",
+          "name": "Oil Tank 02",
+          "position": [
+            488.0,
+            8,
+            44.0
+          ],
+          "blastRadius": 12,
+          "materialId": 13,
+          "links": [
+            "hs_oil_04"
+          ]
+        },
+        {
+          "id": "hs_oil_03",
+          "name": "Oil Tank 03",
+          "position": [
+            454.0,
+            8,
+            78.0
+          ],
+          "blastRadius": 12,
+          "materialId": 13,
+          "links": [
+            "hs_oil_04",
+            "hs_drum_farm"
+          ]
+        },
+        {
+          "id": "hs_oil_04",
+          "name": "Oil Tank 04",
+          "position": [
+            488.0,
+            8,
+            78.0
+          ],
+          "blastRadius": 12,
+          "materialId": 13,
+          "links": [
+            "hs_drum_farm"
+          ]
+        },
+        {
+          "id": "hs_drum_farm",
+          "name": "Drum Farm",
+          "position": [
+            469.0,
+            5,
+            148.5
+          ],
+          "blastRadius": 9,
+          "materialId": 13,
+          "links": [
+            "hs_tanker_yard"
+          ]
+        }
+      ],
+      "destructionHighlights": [
+        "Chain reaction: tanker yard -> pipe rack -> gas tanks -> oil tanks -> drum farm -> tanker yard",
+        "Gas tank rupture radius 22 m / 600 damage levels the pipe rack",
+        "Flare stack topples across the service road"
+      ]
+    },
+    {
+      "id": "airport_runway_apron",
+      "name": "机场跑道停机坪 (Airport Runway & Apron)",
+      "bounds": {
+        "min": [
+          296,
+          4,
+          260
+        ],
+        "max": [
+          511,
+          38,
+          511
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        0,
+        34
+      ],
+      "buildingDensity": 0.12,
+      "style": {
+        "runwayWidthM": 32,
+        "runwayLengthM": 234,
+        "runwayMarkings": "white #EFEFE9 centerline dashes 12 m / 18 m gap, threshold bars, numbers 18/36",
+        "apronSurface": "light asphalt #4A4E54 with painted stands #E8C547",
+        "hangarStyle": "arched steel, door 24 m wide",
+        "runwayLights": {
+          "edgeLightSpacingM": 20,
+          "color": "#FFE9B0",
+          "thresholdColor": {
+            "north": "#3DDC84",
+            "south": "#FF3B30"
+          },
+          "emissiveIntensity": 2.0,
+          "heightM": 0.5,
+          "materialId": 15
+        }
+      },
+      "materialIds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        10,
+        15
+      ],
+      "structures": [
+        {
+          "id": "hangar_a",
+          "name": "Hangar A",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              304,
+              4,
+              280
+            ],
+            "max": [
+              343,
+              26,
+              319
+            ]
+          },
+          "heightMeters": 22,
+          "materialIds": [
+            5,
+            7,
+            10
+          ],
+          "note": "Arched steel hangar"
+        },
+        {
+          "id": "hangar_b",
+          "name": "Hangar B",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              304,
+              4,
+              330
+            ],
+            "max": [
+              343,
+              26,
+              369
+            ]
+          },
+          "heightMeters": 22,
+          "materialIds": [
+            5,
+            7,
+            10
+          ],
+          "note": ""
+        },
+        {
+          "id": "hangar_c",
+          "name": "Hangar C",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              304,
+              4,
+              380
+            ],
+            "max": [
+              343,
+              26,
+              419
+            ]
+          },
+          "heightMeters": 22,
+          "materialIds": [
+            5,
+            7,
+            10
+          ],
+          "note": ""
+        },
+        {
+          "id": "control_tower",
+          "name": "Control Tower",
+          "kind": "tower",
+          "bounds": {
+            "min": [
+              430,
+              4,
+              380
+            ],
+            "max": [
+              437,
+              38,
+              387
+            ]
+          },
+          "heightMeters": 34,
+          "materialIds": [
+            3,
+            4,
+            10
+          ],
+          "note": "Glass cab, red beacon"
+        },
+        {
+          "id": "terminal_ops",
+          "name": "Ops Building",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              352,
+              4,
+              450
+            ],
+            "max": [
+              391,
+              14,
+              475
+            ]
+          },
+          "heightMeters": 10,
+          "materialIds": [
+            3,
+            4
+          ],
+          "note": "Low glass-fronted ops"
+        },
+        {
+          "id": "apron",
+          "name": "Aircraft Apron",
+          "kind": "apron",
+          "bounds": {
+            "min": [
+              352,
+              4,
+              276
+            ],
+            "max": [
+              425,
+              4,
+              440
+            ]
+          },
+          "heightMeters": 0,
+          "materialIds": [
+            1,
+            2
+          ],
+          "note": "Flat apron, fighter parking stands"
+        },
+        {
+          "id": "taxiway",
+          "name": "Taxiway",
+          "kind": "taxiway",
+          "bounds": {
+            "min": [
+              446,
+              4,
+              272
+            ],
+            "max": [
+              465,
+              4,
+              505
+            ]
+          },
+          "heightMeters": 0,
+          "materialIds": [
+            1
+          ],
+          "note": "Parallel taxiway, flat"
+        },
+        {
+          "id": "runway",
+          "name": "Runway 18/36",
+          "kind": "runway",
+          "bounds": {
+            "min": [
+              466,
+              4,
+              272
+            ],
+            "max": [
+              497,
+              4,
+              505
+            ]
+          },
+          "heightMeters": 0,
+          "materialIds": [
+            1,
+            2
+          ],
+          "note": "234 x 32 m runway"
+        }
+      ],
+      "landmarks": [
+        "control_tower",
+        "hangar_a",
+        "runway"
+      ],
+      "runway": {
+        "bounds": {
+          "min": [
+            466,
+            4,
+            272
+          ],
+          "max": [
+            497,
+            4,
+            505
+          ]
+        },
+        "lengthM": 234,
+        "widthM": 32,
+        "headingDeg": 180,
+        "takeoffDirection": "south_over_bay",
+        "landingDirection": "north_from_bay",
+        "clearanceVolume": {
+          "min": [
+            446,
+            4,
+            262
+          ],
+          "max": [
+            511,
+            64,
+            511
+          ]
+        },
+        "clearanceRule": "No object taller than 1.0 m (lights 0.5 m) inside clearanceVolume; takeoff run 234 m clear, climb-out over open bay to the south.",
+        "minClearRunM": 220
+      },
+      "destructionHighlights": [
+        "Hangar roof trusses (id 5) collapse onto parked stands",
+        "Runway asphalt craters become id 16 residue; repairable-by-design only visually",
+        "Control tower glass cab shatters first"
+      ]
+    },
+    {
+      "id": "tank_boulevard",
+      "name": "坦克大道 (Tank Boulevard)",
+      "bounds": {
+        "min": [
+          224,
+          4,
+          260
+        ],
+        "max": [
+          287,
+          16,
+          511
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        0,
+        12
+      ],
+      "buildingDensity": 0.02,
+      "style": {
+        "carriagewayWidthM": 28,
+        "lanes": 6,
+        "sidewalkWidthM": 4,
+        "greenbeltWidthM": 14,
+        "turretClearanceRadiusM": 8,
+        "streetlightSpacingM": 20,
+        "streetlightHeightM": 12,
+        "treeSpacingM": 8,
+        "laneMarking": "#E8C547 center double, #EFEFE9 lane dashes",
+        "viaductEntrances": "on-ramps at z=380..399 on both sides"
+      },
+      "materialIds": [
+        1,
+        2,
+        3,
+        11,
+        12,
+        15
+      ],
+      "structures": [
+        {
+          "id": "tb_road",
+          "name": "Boulevard Carriageway",
+          "kind": "road",
+          "bounds": {
+            "min": [
+              242,
+              4,
+              260
+            ],
+            "max": [
+              269,
+              4,
+              511
+            ]
+          },
+          "heightMeters": 0,
+          "materialIds": [
+            1,
+            2
+          ],
+          "note": "28 m wide, 3 lanes each way"
+        },
+        {
+          "id": "tb_ramp_west",
+          "name": "Viaduct Descent Ramp West",
+          "kind": "ramp",
+          "bounds": {
+            "min": [
+              228,
+              4,
+              260
+            ],
+            "max": [
+              241,
+              12,
+              399
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            12,
+            15
+          ],
+          "note": "Deck y=12 descends to y=4 over 140 m (5.7%)"
+        },
+        {
+          "id": "tb_ramp_east",
+          "name": "Viaduct Descent Ramp East",
+          "kind": "ramp",
+          "bounds": {
+            "min": [
+              270,
+              4,
+              260
+            ],
+            "max": [
+              283,
+              12,
+              399
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            12,
+            15
+          ],
+          "note": "Mirror of west ramp"
+        },
+        {
+          "id": "tb_greenbelt_south_w",
+          "name": "Greenbelt SW",
+          "kind": "greenbelt",
+          "bounds": {
+            "min": [
+              228,
+              4,
+              400
+            ],
+            "max": [
+              241,
+              10,
+              511
+            ]
+          },
+          "heightMeters": 6,
+          "materialIds": [
+            11,
+            15
+          ],
+          "note": "Tree-lined buffer"
+        },
+        {
+          "id": "tb_greenbelt_south_e",
+          "name": "Greenbelt SE",
+          "kind": "greenbelt",
+          "bounds": {
+            "min": [
+              270,
+              4,
+              400
+            ],
+            "max": [
+              283,
+              10,
+              511
+            ]
+          },
+          "heightMeters": 6,
+          "materialIds": [
+            11,
+            15
+          ],
+          "note": "Tree-lined buffer"
+        }
+      ],
+      "landmarks": [
+        "tb_ramp_west",
+        "tb_ramp_east"
+      ],
+      "destructionHighlights": [
+        "Streetlight rows fall in sequence",
+        "Ramps (id 3/12) can be cut to isolate the viaduct",
+        "Open 28 m lane for armored sprints"
+      ]
+    },
+    {
+      "id": "central_river",
+      "name": "城市河道 (Central River)",
+      "bounds": {
+        "min": [
+          0,
+          0,
+          200
+        ],
+        "max": [
+          511,
+          3,
+          243
+        ]
+      },
+      "elevationY": 0,
+      "heightRangeMeters": [
+        0,
+        3
+      ],
+      "buildingDensity": 0.0,
+      "style": {
+        "waterSurfaceY": 3.0,
+        "widthM": 44,
+        "flow": "east_to_west",
+        "waterHex": "#2C6F85",
+        "deepHex": "#0E3A52",
+        "foamHex": "#E8F4F2",
+        "banks": "concrete embankment y=0..3 (id 3) with 12 m drives on both sides",
+        "opensToBayAt": [
+          "x=0",
+          "x=511"
+        ]
+      },
+      "materialIds": [
+        3
+      ],
+      "landmarks": [],
+      "destructionHighlights": [
+        "Collapsed spans leave debris voxels in the channel"
+      ]
+    },
+    {
+      "id": "harbor_park",
+      "name": "中央/滨水公园绿带 (Harbor Park)",
+      "bounds": {
+        "min": [
+          0,
+          4,
+          256
+        ],
+        "max": [
+          223,
+          22,
+          350
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        0,
+        18
+      ],
+      "buildingDensity": 0.03,
+      "style": {
+        "lawnCoverage": 0.62,
+        "treeCount": [
+          180,
+          240
+        ],
+        "treeHeightM": [
+          8,
+          18
+        ],
+        "treeCrown": "sphere r 3-5 voxels",
+        "promenadeWidthM": 6,
+        "streetlightMaterialId": 15
+      },
+      "materialIds": [
+        2,
+        11,
+        15,
+        3
+      ],
+      "structures": [
+        {
+          "id": "park_pond",
+          "name": "Harbor Pond",
+          "kind": "water",
+          "bounds": {
+            "min": [
+              120,
+              4,
+              276
+            ],
+            "max": [
+              175,
+              4,
+              315
+            ]
+          },
+          "heightMeters": 0,
+          "materialIds": [
+            11
+          ],
+          "note": "Water cutout, lawn banks"
+        },
+        {
+          "id": "park_grove_w",
+          "name": "West Grove",
+          "kind": "grove",
+          "bounds": {
+            "min": [
+              12,
+              4,
+              262
+            ],
+            "max": [
+              99,
+              22,
+              299
+            ]
+          },
+          "heightMeters": 18,
+          "materialIds": [
+            11
+          ],
+          "note": "~90 trees"
+        },
+        {
+          "id": "park_grove_s",
+          "name": "South Grove",
+          "kind": "grove",
+          "bounds": {
+            "min": [
+              12,
+              4,
+              310
+            ],
+            "max": [
+              111,
+              20,
+              345
+            ]
+          },
+          "heightMeters": 16,
+          "materialIds": [
+            11
+          ],
+          "note": "~70 trees"
+        },
+        {
+          "id": "park_bridge_lawn",
+          "name": "Bridge Landing Lawn",
+          "kind": "lawn",
+          "bounds": {
+            "min": [
+              180,
+              4,
+              262
+            ],
+            "max": [
+              223,
+              16,
+              345
+            ]
+          },
+          "heightMeters": 12,
+          "materialIds": [
+            11,
+            15
+          ],
+          "note": "Open lawn + sparse trees; sightline to bridge"
+        },
+        {
+          "id": "park_pavilion",
+          "name": "Harbor Pavilion",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              130,
+              4,
+              322
+            ],
+            "max": [
+              145,
+              12,
+              334
+            ]
+          },
+          "heightMeters": 8,
+          "materialIds": [
+            3,
+            7
+          ],
+          "note": "Small pavilion"
+        }
+      ],
+      "landmarks": [
+        "park_pavilion",
+        "park_bridge_lawn"
+      ],
+      "destructionHighlights": [
+        "Trees burn and spread fire across the lawn (id 11 flammable)",
+        "Open fire-lane for tank ground tests"
+      ]
+    },
+    {
+      "id": "south_bay_docks",
+      "name": "南湾码头 (South Bay Docks, extra zone)",
+      "bounds": {
+        "min": [
+          0,
+          4,
+          356
+        ],
+        "max": [
+          215,
+          48,
+          511
+        ]
+      },
+      "elevationY": 4,
+      "heightRangeMeters": [
+        8,
+        44
+      ],
+      "buildingDensity": 0.28,
+      "style": {
+        "quayEdgeZ": 500,
+        "seaWall": "concrete id 3, 4 m",
+        "containerPalette": [
+          "#C8321F",
+          "#2E3338",
+          "#4E7F9A",
+          "#E8A200"
+        ],
+        "warehouseHeightM": [
+          12,
+          14
+        ]
+      },
+      "materialIds": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        10,
+        13
+      ],
+      "structures": [
+        {
+          "id": "dock_wh_1",
+          "name": "Warehouse 1",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              8,
+              4,
+              372
+            ],
+            "max": [
+              59,
+              18,
+              411
+            ]
+          },
+          "heightMeters": 14,
+          "materialIds": [
+            5,
+            7,
+            10
+          ],
+          "note": "Corrugated steel warehouse"
+        },
+        {
+          "id": "dock_wh_2",
+          "name": "Warehouse 2",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              72,
+              4,
+              372
+            ],
+            "max": [
+              123,
+              18,
+              411
+            ]
+          },
+          "heightMeters": 14,
+          "materialIds": [
+            5,
+            7,
+            10
+          ],
+          "note": ""
+        },
+        {
+          "id": "dock_wh_3",
+          "name": "Warehouse 3",
+          "kind": "building",
+          "bounds": {
+            "min": [
+              136,
+              4,
+              372
+            ],
+            "max": [
+              187,
+              16,
+              411
+            ]
+          },
+          "heightMeters": 12,
+          "materialIds": [
+            6,
+            5
+          ],
+          "note": "Brick-clad old warehouse"
+        },
+        {
+          "id": "dock_containers",
+          "name": "Container Stacks",
+          "kind": "yard",
+          "bounds": {
+            "min": [
+              8,
+              4,
+              430
+            ],
+            "max": [
+              187,
+              13,
+              470
+            ]
+          },
+          "heightMeters": 9,
+          "materialIds": [
+            5,
+            13
+          ],
+          "note": "3-high container blocks (mixed #C8321F / #2E3338 / #4E7F9A)"
+        },
+        {
+          "id": "dock_crane_1",
+          "name": "Quay Crane 1",
+          "kind": "crane",
+          "bounds": {
+            "min": [
+              40,
+              4,
+              492
+            ],
+            "max": [
+              47,
+              48,
+              499
+            ]
+          },
+          "heightMeters": 44,
+          "materialIds": [
+            5
+          ],
+          "note": "Gantry crane, boom raised"
+        },
+        {
+          "id": "dock_crane_2",
+          "name": "Quay Crane 2",
+          "kind": "crane",
+          "bounds": {
+            "min": [
+              110,
+              4,
+              492
+            ],
+            "max": [
+              117,
+              48,
+              499
+            ]
+          },
+          "heightMeters": 44,
+          "materialIds": [
+            5
+          ],
+          "note": ""
+        },
+        {
+          "id": "dock_crane_3",
+          "name": "Quay Crane 3",
+          "kind": "crane",
+          "bounds": {
+            "min": [
+              180,
+              4,
+              492
+            ],
+            "max": [
+              187,
+              44,
+              499
+            ]
+          },
+          "heightMeters": 40,
+          "materialIds": [
+            5
+          ],
+          "note": ""
+        }
+      ],
+      "landmarks": [
+        "dock_crane_1",
+        "dock_crane_2",
+        "dock_crane_3"
+      ],
+      "destructionHighlights": [
+        "Crane collapse onto container stacks",
+        "Container stack explosive blocks (id 13) chain along the quay"
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "id": "riverside_drive_north",
+      "bounds": {
+        "min": [
+          0,
+          4,
+          184
+        ],
+        "max": [
+          511,
+          4,
+          199
+        ]
+      },
+      "widthM": 16,
+      "materialIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "riverside_drive_south",
+      "bounds": {
+        "min": [
+          0,
+          4,
+          244
+        ],
+        "max": [
+          511,
+          4,
+          255
+        ]
+      },
+      "widthM": 12,
+      "materialIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "cbd_axis_avenue",
+      "bounds": {
+        "min": [
+          248,
+          4,
+          58
+        ],
+        "max": [
+          263,
+          4,
+          183
+        ]
+      },
+      "widthM": 16,
+      "materialIds": [
+        1,
+        2
+      ],
+      "note": "passes between podium arms, under the viaduct deck"
+    },
+    {
+      "id": "tank_boulevard_road",
+      "bounds": {
+        "min": [
+          242,
+          4,
+          260
+        ],
+        "max": [
+          269,
+          4,
+          511
+        ]
+      },
+      "widthM": 28,
+      "materialIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "commercial_neon_street",
+      "bounds": {
+        "min": [
+          8,
+          4,
+          100
+        ],
+        "max": [
+          167,
+          4,
+          111
+        ]
+      },
+      "widthM": 12,
+      "materialIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "commercial_cross_street",
+      "bounds": {
+        "min": [
+          80,
+          4,
+          24
+        ],
+        "max": [
+          91,
+          4,
+          183
+        ]
+      },
+      "widthM": 12,
+      "materialIds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "depot_service_road",
+      "bounds": {
+        "min": [
+          344,
+          4,
+          110
+        ],
+        "max": [
+          503,
+          4,
+          121
+        ]
+      },
+      "widthM": 12,
+      "materialIds": [
+        1
+      ]
+    },
+    {
+      "id": "airport_access_road",
+      "bounds": {
+        "min": [
+          288,
+          4,
+          260
+        ],
+        "max": [
+          295,
+          4,
+          511
+        ]
+      },
+      "widthM": 8,
+      "materialIds": [
+        1
+      ],
+      "note": "service road between boulevard and airport"
+    }
+  ],
+  "allowedZoneOverlaps": [
+    {
+      "zones": [
+        "cross_river_bridge_viaduct",
+        "central_river"
+      ],
+      "reason": "Bridge piers/pylons stand in the water; deck is above y=12."
+    }
+  ],
+  "unzonedAreas": [
+    {
+      "id": "perimeter_promenade",
+      "bounds": {
+        "min": [
+          0,
+          4,
+          0
+        ],
+        "max": [
+          511,
+          6,
+          23
+        ]
+      },
+      "note": "North shore promenade + seawall (id 2/3)."
+    },
+    {
+      "id": "cbd_forecourt_plaza",
+      "bounds": {
+        "min": [
+          176,
+          4,
+          160
+        ],
+        "max": [
+          335,
+          6,
+          183
+        ]
+      },
+      "note": "Open plaza between CBD podiums and riverside drive; on-foot spawn."
+    },
+    {
+      "id": "east_west_shore_strips",
+      "bounds": {
+        "min": [
+          0,
+          4,
+          24
+        ],
+        "max": [
+          7,
+          6,
+          183
+        ]
+      },
+      "note": "Seawall strips x=0..7 and x=504..511."
+    }
+  ],
+  "vehicles": {
+    "note": "Vehicles are rendered as 0.25 m micro-voxel models (4 micro-voxels per world voxel); sizes in meters.",
+    "fighter_jet": {
+      "name": "F-V Falcon Strike",
+      "sizeM": {
+        "length": 16.0,
+        "wingspan": 10.5,
+        "height": 4.6
+      },
+      "microVoxelM": 0.25,
+      "colors": {
+        "fuselageMainHex": "#5C6670",
+        "bellyIntakeHex": "#3E454D",
+        "intakeInnerHex": "#1B1F24",
+        "canopyGlassHex": "#0F3A52",
+        "canopyReflectivity": 0.9,
+        "exhaustEmissiveHex": "#FF8A2A",
+        "exhaustEmissiveIntensity": 6.0,
+        "exhaustCoreHex": "#FFE2A8",
+        "wingtipLightLeftHex": "#FF2A2A",
+        "wingtipLightRightHex": "#28E070",
+        "wingtipLightIntensity": 3.0,
+        "wingMarkingHex": "#E8E8E8",
+        "wingMarkingAccentHex": "#FFB300",
+        "tailStripeHex": "#FFB300"
+      },
+      "pbr": {
+        "fuselage": {
+          "roughness": 0.38,
+          "metalness": 0.65,
+          "reflectivity": 0.35
+        },
+        "belly": {
+          "roughness": 0.5,
+          "metalness": 0.6,
+          "reflectivity": 0.25
+        },
+        "canopy": {
+          "roughness": 0.04,
+          "metalness": 0.0,
+          "reflectivity": 0.9,
+          "opacity": 0.6
+        },
+        "exhaust": {
+          "roughness": 0.7,
+          "metalness": 0.9,
+          "reflectivity": 0.2
+        }
+      },
+      "flight": {
+        "cruiseMps": 80,
+        "maxMps": 140,
+        "returnTurnRadiusM": 150
+      }
+    },
+    "heavy_tank": {
+      "name": "M-V Bulwark MBT",
+      "sizeM": {
+        "length": 9.8,
+        "hullLength": 7.4,
+        "width": 3.6,
+        "height": 2.4
+      },
+      "microVoxelM": 0.25,
+      "colors": {
+        "armorMainHex": "#55603F",
+        "reactiveArmorHex": "#3F4636",
+        "sideSkirtHex": "#3F4636",
+        "trackDarkSteelHex": "#23262A",
+        "roadWheelHex": "#2E3338",
+        "barrelHex": "#3A3F36",
+        "muzzleBrakeHex": "#1E2125",
+        "warningStripeHex": "#FFB000",
+        "warningStripeDarkHex": "#111111",
+        "searchlightEmissiveHex": "#FFF2C4",
+        "searchlightEmissiveIntensity": 4.0,
+        "markingHex": "#D8D2C0"
+      },
+      "pbr": {
+        "armor": {
+          "roughness": 0.72,
+          "metalness": 0.35,
+          "reflectivity": 0.1
+        },
+        "tracks": {
+          "roughness": 0.6,
+          "metalness": 0.8,
+          "reflectivity": 0.15
+        },
+        "barrel": {
+          "roughness": 0.4,
+          "metalness": 0.75,
+          "reflectivity": 0.3
+        },
+        "searchlight": {
+          "roughness": 0.1,
+          "metalness": 0.2,
+          "reflectivity": 0.6
+        }
+      },
+      "turretRotationDegPerSec": 60,
+      "maxMps": 18
+    },
+    "cruise_missile": {
+      "name": "CM-9 Harpoon-V",
+      "sizeM": {
+        "length": 6.2,
+        "diameter": 0.52,
+        "finSpan": 1.6
+      },
+      "microVoxelM": 0.25,
+      "colors": {
+        "bodyMainHex": "#AEB5BC",
+        "seekerNoseHex": "#1B1F24",
+        "warheadRingHex": "#FFB000",
+        "warheadRingAltHex": "#E5352B",
+        "tailFinHex": "#3A4048",
+        "exhaustFlameHex": "#FFC24A",
+        "exhaustFlameCoreHex": "#FFF0C8",
+        "exhaustFlameOuterHex": "#FF5A1A",
+        "exhaustEmissiveIntensity": 7.0,
+        "smokeStartHex": "#8E8E8E",
+        "smokeEndHex": "#3A3A3A",
+        "smokeLifetimeSec": 4.0
+      },
+      "pbr": {
+        "body": {
+          "roughness": 0.35,
+          "metalness": 0.7,
+          "reflectivity": 0.4
+        },
+        "nose": {
+          "roughness": 0.2,
+          "metalness": 0.3,
+          "reflectivity": 0.5
+        },
+        "fins": {
+          "roughness": 0.5,
+          "metalness": 0.8,
+          "reflectivity": 0.3
+        }
+      },
+      "speedMps": 160,
+      "blast": {
+        "radiusM": 14,
+        "damage": 500
+      }
+    }
+  },
+  "spawns": {
+    "onFoot": {
+      "position": [
+        200.5,
+        4.0,
+        172.5
+      ],
+      "yawDeg": 180,
+      "camera": {
+        "mode": "third_or_first_person",
+        "eyeHeightM": 1.7,
+        "fovDeg": 70
+      },
+      "zone": "cbd_skyscrapers forecourt plaza (open plaza z=160..183)",
+      "facing": "north toward the CBD"
+    },
+    "tank": {
+      "position": [
+        255.5,
+        4.0,
+        330.5
+      ],
+      "yawDeg": 180,
+      "camera": {
+        "mode": "chase",
+        "distanceM": 16,
+        "heightM": 6,
+        "fovDeg": 65
+      },
+      "zone": "tank_boulevard",
+      "facing": "north toward the bridge ramps"
+    },
+    "fighter": {
+      "position": [
+        481.5,
+        4.0,
+        278.5
+      ],
+      "yawDeg": 0,
+      "camera": {
+        "mode": "chase",
+        "distanceM": 24,
+        "heightM": 7,
+        "fovDeg": 70
+      },
+      "zone": "airport_runway_apron",
+      "facing": "south along runway toward the bay (234 m run)",
+      "takeoffSpeedMps": 62,
+      "altSpawnApron": [
+        388.5,
+        4.0,
+        300.5
+      ]
+    },
+    "yawNote": "yawDeg: 0 = facing +Z (south), 90 = facing +X (east), 180 = facing -Z (north), 270 = facing -X (west)."
+  },
+  "layoutSummary": "North bank: Commercial (W) | CBD (C) | Industrial Fuel Depot (E). Central river z=200..243 with one cable-stayed bridge + viaduct at x=232..279. South bank: Harbor Park + South Bay Docks (W) | Tank Boulevard (C) | Airport (E)."
+}
