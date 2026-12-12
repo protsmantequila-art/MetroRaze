@@ -14,7 +14,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # P0 gate: headless collapse tests must pass before any IPA is built.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0.3"
+      - name: Run P0 collapse tests
+        run: swift test --enable-test-discovery 2>&1 | tee test-output.log && ! grep -q "failed" test-output.log
+
   build:
+    needs: test
     runs-on: macos-15-intel
     steps:
       - name: Checkout

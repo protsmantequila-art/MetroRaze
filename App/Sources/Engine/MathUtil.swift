@@ -1,4 +1,9 @@
+#if canImport(simd)
 import simd
+#endif
+#if canImport(Glibc)
+import Glibc
+#endif
 
 /// Right-handed world: X east, Y up, Z south. Yaw 0 faces +Z; forward = (sin yaw, 0, cos yaw);
 /// increasing yaw turns LEFT (counter-clockwise seen from above). right = (-cos yaw, 0, sin yaw).

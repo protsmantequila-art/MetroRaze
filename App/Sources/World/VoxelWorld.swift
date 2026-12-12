@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Runtime-sized destructible voxel grid (v3.0: one resident grid, dual scene).
 ///  * Layout = Metal texture order: index = (z * Y + y) * X + x (single replace/blit for a full upload).
@@ -55,9 +57,12 @@ final class VoxelWorld {
 
     /// Solid voxels removed since the city structural solver last looked (seeds for flood fill).
     var removedSinceLastCheck: [Int] = []
+    /// Indices of voxels added above the ground layer since the last structural check
+    /// (baked rubble, telegraph cancel restores). P0-4.
+    var addedSinceCheck: [Int] = []
     /// Every solid->air change since the member-graph solver last consumed them (integrity updates).
     var structuralRemovals: [Int32] = []
-    var trackStructuralRemovals = false
+    var trackStructuralRemovals = true   // P0-1: default ON so MemberGraph sees every blast
     /// Special (chain-reaction) voxels destroyed by damage: (cell, material) for ChainReactionSystem.
     var destroyedSpecial: [(SIMD3<Int>, UInt8)] = []
 
@@ -186,6 +191,9 @@ final class VoxelWorld {
             destroyedCount += 1
             removedSinceLastCheck.append(i)
             if trackStructuralRemovals { structuralRemovals.append(Int32(i)) }
+        }
+        if old == 0 && value != 0 && y > groundY {
+            addedSinceCheck.append(i)   // P0-4: bakes/restores must be re-checked for support
         }
         voxels[i] = value
         markBrick(brickKey(x, y, z), priority: priority)
@@ -814,6 +822,7 @@ final class VoxelWorld {
         }
         resetDamage()
         removedSinceLastCheck.removeAll()
+        addedSinceCheck.removeAll()
         structuralRemovals.removeAll()
         destroyedSpecial.removeAll()
         destroyedCount = 0

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Box of a composite rigid body (body-local, relative to the centre of mass).
 struct BodyPart {
@@ -72,6 +74,22 @@ final class RigidBody {
     }
 
     var radius: Float { simd_length(localMax - localMin) * 0.5 }
+
+    /// Conservative world-space AABB of the rotated composite (for broadphase + watchdog).
+    func worldAABB() -> (SIMD3<Float>, SIMD3<Float>) {
+        let ax = rot.axisX, ay = rot.axisY, az = rot.axisZ
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for p in parts {
+            let e = SIMD3<Float>(abs(ax.x * p.half.x) + abs(ay.x * p.half.y) + abs(az.x * p.half.z),
+                                 abs(ax.y * p.half.x) + abs(ay.y * p.half.y) + abs(az.y * p.half.z),
+                                 abs(ax.z * p.half.x) + abs(ay.z * p.half.y) + abs(az.z * p.half.z))
+            let c = pos + rot.rotate(p.center)
+            lo = pointwiseMin(lo, c - e)
+            hi = pointwiseMax(hi, c + e)
+        }
+        return (lo, hi)
+    }
     var voxelTotal: Int { parts.reduce(0) { $0 + $1.voxels } }
 
     func worldPoint(_ local: SIMD3<Float>) -> SIMD3<Float> { pos + rot.rotate(local) }
@@ -87,6 +105,7 @@ final class RigidBodySystem {
     let maxChildrenPerSplit = 32
     let bakeBudgetPerFrame = 20_000
     let substep: Float = 1.0 / 120.0
+    let restBeforeBake: Float = 12.0   // seconds a body must rest (touching) before baking
     private(set) var bodies: [RigidBody] = []
     private var nextID = 1
     private var accumulator: Float = 0
@@ -141,7 +160,11 @@ final class RigidBodySystem {
 
     /// Build a body from blueprint parts (tower). Removes their voxels from the world.
     /// `original` collects (index, raw) for an exact restore if a telegraph is cancelled.
-    func makeBody(fromParts parts: [TowerPart], world: VoxelWorld, original: inout [(Int32, UInt8)]) -> RigidBody? {
+    /// P0-2: optional cell-ownership filter. When a member job carves its part boxes out of the
+/// grid, overlapping boxes of NEIGHBOURING live members (beam/column joints, re-voxelise cells
+/// wider than the actual voxels) used to be destroyed silently. The filter keeps cells that are
+/// still owned by a live member outside this job.
+func makeBody(fromParts parts: [TowerPart], world: VoxelWorld, original: inout [(Int32, UInt8)], voxelFilter: ((SIMD3<Int>) -> Bool)? = nil) -> RigidBody? {
         var boxes: [(SIMD3<Float>, SIMD3<Float>, UInt8, Int)] = []   // world center, half, mat, voxels
         let s = world.s
         for part in parts {
@@ -153,6 +176,7 @@ final class RigidBodySystem {
             for z in lo.z...hi.z { for y in lo.y...hi.y {
                 let base = world.index(0, y, z)
                 for x in lo.x...hi.x {
+                    guard voxelFilter?(SIMD3(x, y, z)) ?? true else { continue }
                     let v = world.voxels[base + x]
                     if v != 0 { n += 1; counts[v & UInt8(MR_MAT_MASK), default: 0] += 1 }
                 }
@@ -185,6 +209,7 @@ final class RigidBodySystem {
             }
             // remove the voxels (journaled) and remember the originals
             for z in lo.z...hi.z { for y in lo.y...hi.y { for x in lo.x...hi.x {
+                guard voxelFilter?(SIMD3(x, y, z)) ?? true else { continue }
                 let i = world.index(x, y, z)
                 let v = world.voxels[i]
                 if v != 0 {
@@ -258,10 +283,24 @@ final class RigidBodySystem {
         body.recomputeShape()
         body.seed = rng.float()
         if bodies.count >= maxBodies {
-            // cap reached: bake straight back where it is (no lifetime destroy)
-            overflowBakes += 1
-            enqueueBake(body, world: world)
-            return nil
+            // P0-2: baking the NEW body straight back at its spawn position wrote floating
+            // voxels mid-air. Evict the oldest SETTLED dynamic body instead (it bakes on the
+            // ground it rests on); the new body keeps falling normally.
+            if let victim = bodies.first(where: { !$0.kinematic && $0.touching })
+                ?? bodies.first(where: { !$0.kinematic && $0.pos.y < world.groundTopM + 0.5 }) {
+                overflowBakes += 1
+                enqueueBake(victim, world: world)
+                remove(victim)
+            } else if bodies.contains(where: { !$0.kinematic }) {
+                // no settled victim: reject the creation (caller re-queues next frame)
+                overflowBakes += 1
+                return nil
+            } else {
+                // pathological: only kinematic telegraph bodies remain — bake the new one
+                overflowBakes += 1
+                enqueueBake(body, world: world)
+                return nil
+            }
         }
         bodies.append(body)
         return body
@@ -333,6 +372,12 @@ final class RigidBodySystem {
             }
             b.vel += a * h
             if b.touching && simd_length_squared(groundAccel) > 0 { b.vel += groundAccel * h }
+            // P0-CCD: clamp terminal velocity so per-substep displacement stays under half a
+            // voxel (0.05 m at 1/120 s substep, 0.1 m voxels). Without it small fragments
+            // tunnel straight through the rubble pile: contact samples miss, `touching` never
+            // sets, nothing ever bakes, and the watchdog waits forever for a "slow" body.
+            let v2 = simd_length_squared(b.vel)
+            if v2 > 36.0 { b.vel *= 6.0 / v2.squareRoot() }
             b.pos += b.vel * h
             b.rot = b.rot.integrated(omega: b.omega, dt: h)
             b.omega *= exp(-0.05 * h)
@@ -404,11 +449,75 @@ final class RigidBodySystem {
             } else {
                 b.sleepTimer = 0
             }
-            if b.sleepTimer > 0.5 || b.age > 20 { toBake.append(b) }
+            // P0-4 + P0-#8: never bake an untouched (falling/stuck) body, and do not bake
+            // bodies that just came to rest - chunks must stay as rigid bodies for a visible
+            // while (stacking, later stages) before merging into the voxel grid.
+            if touching && b.sleepTimer >= restBeforeBake { toBake.append(b) }
         }
         for b in toSplit { split(b, world: world, fx: fx) }
         for b in toBake { enqueueBake(b, world: world); remove(b) }
         for b in toRemove { remove(b) }
+        resolveBodyContacts()
+    }
+
+    /// P0-6: minimal dynamic body-body contact (AABB overlap, axis of least penetration).
+    /// Without this, falling chunks passed through each other and "stacked" rubble sank into
+    /// one flat layer; chunks resting on other chunks now touch, slow down and sleep properly.
+    private func resolveBodyContacts() {
+        let n = bodies.count
+        guard n > 1 else { return }
+        var mins: [SIMD3<Float>] = []
+        var maxs: [SIMD3<Float>] = []
+        mins.reserveCapacity(n); maxs.reserveCapacity(n)
+        for b in bodies {
+            let (lo, hi) = b.worldAABB()
+            mins.append(lo); maxs.append(hi)
+        }
+        for i in 0..<n {
+            let a = bodies[i]
+            if a.kinematic { continue }
+            let amn = mins[i], amx = maxs[i]
+            for j in (i + 1)..<n {
+                let b = bodies[j]
+                if b.kinematic { continue }
+                if simd_length(a.pos - b.pos) > a.radius + b.radius { continue }
+                let ox = min(amx.x, maxs[j].x) - max(amn.x, mins[j].x)
+                if ox <= 0 { continue }
+                let oy = min(amx.y, maxs[j].y) - max(amn.y, mins[j].y)
+                if oy <= 0 { continue }
+                let oz = min(amx.z, maxs[j].z) - max(amn.z, mins[j].z)
+                if oz <= 0 { continue }
+                // push direction for a (away from b) along the axis of least penetration
+                let n3: SIMD3<Float>
+                let depth: Float
+                if oy <= ox && oy <= oz {
+                    n3 = SIMD3(0, a.pos.y >= b.pos.y ? 1 : -1, 0); depth = oy
+                } else if ox <= oz {
+                    n3 = SIMD3(a.pos.x >= b.pos.x ? 1 : -1, 0, 0); depth = ox
+                } else {
+                    n3 = SIMD3(0, 0, a.pos.z >= b.pos.z ? 1 : -1); depth = oz
+                }
+                let wa = b.mass / (a.mass + b.mass), wb = a.mass / (a.mass + b.mass)
+                a.pos += n3 * (depth * 0.6 * wa)
+                b.pos -= n3 * (depth * 0.6 * wb)
+                // refresh the moving AABBs roughly (cheap: shift by the correction)
+                if abs(n3.x) > 0.5 { mins[i].x += depth * 0.6 * wa; maxs[i].x += depth * 0.6 * wa; mins[j].x -= depth * 0.6 * wb; maxs[j].x -= depth * 0.6 * wb }
+                else if abs(n3.y) > 0.5 { mins[i].y += depth * 0.6 * wa; maxs[i].y += depth * 0.6 * wa; mins[j].y -= depth * 0.6 * wb; maxs[j].y -= depth * 0.6 * wb }
+                else { mins[i].z += depth * 0.6 * wa; maxs[i].z += depth * 0.6 * wa; mins[j].z -= depth * 0.6 * wb; maxs[j].z -= depth * 0.6 * wb }
+                let vrel = a.vel - b.vel
+                let vn = simd_dot(vrel, n3)
+                if vn < 0 {
+                    let jimp = -1.05 * vn / (1 / a.mass + 1 / b.mass)
+                    a.vel += n3 * (jimp / a.mass)
+                    b.vel -= n3 * (jimp / b.mass)
+                }
+                if abs(n3.y) > 0.5 {
+                    a.touching = true; b.touching = true
+                    a.vel.x *= exp(-0.8 / 120); a.vel.z *= exp(-0.8 / 120)
+                    b.vel.x *= exp(-0.8 / 120); b.vel.z *= exp(-0.8 / 120)
+                }
+            }
+        }
     }
 
     private func maxPartExtent(_ b: RigidBody) -> Float {
@@ -534,9 +643,20 @@ final class RigidBodySystem {
         body.recomputeShape()
         body.seed = rng.float()
         if bodies.count >= maxBodies {
-            overflowBakes += 1
-            enqueueBake(body, world: world)
-            return nil
+            // P0-2: same eviction policy as makeBody (never bake at spawn mid-air)
+            if let victim = bodies.first(where: { !$0.kinematic && $0.touching })
+                ?? bodies.first(where: { !$0.kinematic && $0.pos.y < world.groundTopM + 0.5 }) {
+                overflowBakes += 1
+                enqueueBake(victim, world: world)
+                remove(victim)
+            } else if bodies.contains(where: { !$0.kinematic }) {
+                overflowBakes += 1
+                return nil
+            } else {
+                overflowBakes += 1
+                enqueueBake(body, world: world)
+                return nil
+            }
         }
         bodies.append(body)
         return body
@@ -619,6 +739,20 @@ final class RigidBodySystem {
         }
         return placed
     }
+
+    // MARK: - Watchdog hooks (P0-5)
+
+    /// Force-fracture a stuck body regardless of impact conditions.
+    func forceShatter(_ b: RigidBody, world: VoxelWorld, fx: FXSink?) {
+        guard !b.parts.isEmpty else { remove(b); return }
+        b.age = max(b.age, 0.5)
+        b.generation = max(b.generation, 0)
+        b.lastImpactSpeed = 9.9
+        split(b, world: world, fx: fx)
+    }
+
+    /// Remove a tiny stuck fragment outright (the watchdog converts it to GPU debris).
+    func forceRemove(_ b: RigidBody) { remove(b) }
 
     /// Bake everything immediately (tests / reset of a finished replay).
     func flushAll(world: VoxelWorld) {

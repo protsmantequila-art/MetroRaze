@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Deterministic v2.0 city builder: road network + the 12 archetypes of
 /// /workspace/metro-raze-art/architecture-upgrade.json, laid out on the bounds of city-spec.json.

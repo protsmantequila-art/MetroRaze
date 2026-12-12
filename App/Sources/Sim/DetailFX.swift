@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Bent rebar with hanging, swaying concrete chunks (10 cm detail).
 /// Each hanger is a damped spherical pendulum (damping 0.35, max swing 25 deg) at the end of

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Natural disasters (v3): earthquake (M4.0..9.5), tornado, meteor shower.
 final class DisasterSystem {

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// Platform-free simulation core (compiles on Linux for the runtime tests):
 /// one resident voxel grid (dual scene), tower member graph, rigid bodies, rebar, chain
@@ -25,6 +27,10 @@ final class SimCore {
     let shake = CameraShake()
     let replay = ReplayRecorder()
     private(set) var structural: StructuralSolver
+    /// P0-5: collapse watchdog (0.5 s scan, 1.5 s force-wake, 3 s force-shatter).
+    let watchdog = CollapseWatchdog()
+    /// Debug view: colour bodies by support state (supported/telegraph/floating/sleeping).
+    var debugSupportView = false
 
     weak var fx: FXSink?
     weak var sound: SoundSink?
@@ -131,6 +137,7 @@ final class SimCore {
 
     private func resetSystems() {
         bodies.reset(); rebar.reset(); panes.reset(); disasters.reset(); shake.reset(); replay.reset()
+        watchdog.reset()
         telegraphs.removeAll(); pendingBlasts.removeAll(); bodyJobs.removeAll(); bodyMembers.removeAll()
         releasedMembers = 0; telegraphsStarted = 0; telegraphsCancelled = 0
         bodies.windField = nil; bodies.groundAccel = .zero
@@ -499,20 +506,19 @@ final class SimCore {
         // loose voxel clusters (city buildings / demo leftovers)
         let clusters = structural.step(world: world)
         for c in clusters {
-            let before = world.removedSinceLastCheck.count
             if let b = bodies.makeBody(fromCells: c, world: world) {
                 b.vel = SIMD3(0, -0.5, 0)
                 lastCollapseMass = b.mass
             }
-            if world.removedSinceLastCheck.count > before { world.removedSinceLastCheck.removeLast(world.removedSinceLastCheck.count - before) }
+            // P0-2: keep the journal (no trim) so the solver re-checks what this cluster supported
             sound?.playAt(.collapse, position: world.center(of: world.coords(of: c[0])), volume: min(1, Float(c.count) / 4000 + 0.3))
         }
         // rigid bodies + baking
         bodies.onImpact = { [weak self] b, p, v in self?.bodyImpact(b, p, v) }
         bodies.update(dt: dt, world: world, fx: fx)
-        let before = world.removedSinceLastCheck.count
         bodies.processBakes(world: world)
-        _ = before
+        // P0-5: collapse watchdog (telegraph timeout every frame; body sweep every 0.5 s)
+        watchdog.update(dt: dt, sim: self)
         // rebar pendulums
         var torn = rebar.update(dt: dt, groundShake: disasters.currentPGA)
         if Int(time * 2) != Int((time - dt) * 2) {
@@ -544,6 +550,41 @@ final class SimCore {
         replay.record(time: time, bodies: bodies.bodies)
     }
 
+    // MARK: - Diagnostics export (P0-6)
+
+    var floatingBodyCount: Int { watchdog.floatingBodies }
+    var watchdogCounters: String {
+        "wake=\(watchdog.forcedWakes) shatter=\(watchdog.forceShatters) frag=\(watchdog.removedFragments) tgTimeout=\(watchdog.timedOutTelegraphs)"
+    }
+
+    /// One-shot scene state dump for the debug drawer / bug reports (no Metal needed).
+    func exportDiagnostics() -> String {
+        func f1(_ v: Float) -> String { String(format: "%.1f", v) }
+        func f2(_ v: Float) -> String { String(format: "%.2f", v) }
+        var lines: [String] = []
+        lines.append("=== MetroRaze scene diagnostics @ t=" + f2(time) + " ===")
+        lines.append("grid \(world.sizeX)x\(world.sizeY)x\(world.sizeZ) voxel=\(world.s)m scene=\(scene) content=\(content)")
+        lines.append("voxels: totalStart=\(world.totalSolidAtStart) now=\(world.countSolidAboveGround()) destroyed=\(world.destroyedCount)")
+        lines.append("solver: pendingSeeds=\(structural.pendingSeedCount) removedJournal=\(world.removedSinceLastCheck.count) addedJournal=\(world.addedSinceCheck.count) budget=\(Int(structural.frameBudget))")
+        if let mg = members {
+            let alive = mg.members.filter { $0.state == .alive }.count
+            lines.append("members: \(mg.members.count) alive=\(alive) failed=\(mg.failedCount) hangMax=\(Int(mg.maxHangStoreys)) pga=\(f2(mg.lateralPGA))")
+        }
+        lines.append("telegraphs: \(telegraphs.count) started=\(telegraphsStarted) cancelled=\(telegraphsCancelled) watchdogTimeout=\(watchdog.timedOutTelegraphs)")
+        for (id, tg) in telegraphs.sorted(by: { $0.key < $1.key }) {
+            lines.append("  tg#\(id) t=\(f1(tg.time))/\(f1(tg.duration)) bodies=\(tg.bodyIDs.count) extracted=\(tg.extracted.count)")
+        }
+        lines.append("bodies: \(bodies.activeCount) floating=\(watchdog.floatingBodies) \(watchdogCounters)")
+        for b in bodies.bodies where !b.kinematic && watchdog.floatingIDs.contains(b.id) {
+            let aabb = b.worldAABB()
+            lines.append("  floating#\(b.id) pos=(\(f1(b.pos.x)),\(f1(b.pos.y)),\(f1(b.pos.z))) aabbY=\(f1(aabb.0.y))-\(f1(aabb.1.y)) vel=\(f2(simd_length(b.vel))) vox=\(b.voxelTotal)")
+        }
+        lines.append("rebar hangers: \(rebar.hangers.count) outsideRubble: \(bodies.outsideRubble.count)")
+        lines.append("--- collapse log (tail) ---")
+        for l in collapseLog.suffix(24) { lines.append(l) }
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: - Collapse events
 
     private func handle(_ e: MemberGraph.Event, _ mg: MemberGraph) {
@@ -570,6 +611,16 @@ final class SimCore {
         case .released(let list):
             releaseMembers(list, mg)
         }
+    }
+
+    /// P0-5: telegraph hard timeout. A leaning slab must never lean forever: release the
+    /// kinematic bodies as dynamics so they fall, retag queued jobs to immediate dynamics.
+    func forceReleaseTelegraph(id: Int, byWatchdog: Bool) {
+        guard telegraphs[id] != nil else { return }
+        bodies.releaseKinematic(warning: id, angularSpeed: 0.35)
+        for k in bodyJobs.indices where bodyJobs[k].telegraph == id { bodyJobs[k].telegraph = 0 }
+        telegraphs[id] = nil
+        collapseLog.append(String(format: "%.2f telegraph %d force-released%@ (hard timeout)", time, id, byWatchdog ? " by watchdog" : ""))
     }
 
     private func groupKey(_ m: MemberGraph.Member, _ t: TowerModel) -> Int {
@@ -615,20 +666,33 @@ final class SimCore {
     }
 
     /// Turn queued member groups into rigid bodies within the per-frame voxel budget.
+    /// P0-2: each body job now only takes voxels it OWNS. Part boxes overlap at beam/column
+    /// joints and re-voxelise boxes are wider than the actual voxels, so the old take-everything
+    /// carve silently destroyed voxels of NEIGHBOURING live members and then trimmed the journal,
+    /// which starved the structural check and left leftovers floating. The job keeps a cell only
+    /// when every live owner is part of this job; leftover voxels are re-checked by the solver.
     private func processBodyJobs() {
         guard let t = tower, let mg = members, !bodyJobs.isEmpty else { return }
         var budget = bodyJobVoxelBudget
         world.trackStructuralRemovals = false
-        let before = world.removedSinceLastCheck.count
         while budget > 0 && !bodyJobs.isEmpty {
             let job = bodyJobs.removeFirst()
+            let jobMembers = Set(job.members)
+            let voxelFilter: (SIMD3<Int>) -> Bool = { cell in
+                let owners = mg.members(atCell: cell)
+                for mi in owners where !jobMembers.contains(mi) {
+                    let m = mg.member(mi)
+                    if !m.extracted && m.state != .failed { return false }   // a live neighbour owns this voxel
+                }
+                return true
+            }
             var parts: [TowerPart] = []
             for mi in job.members { for pi in mg.member(mi).parts { parts.append(t.parts[pi]); budget -= t.parts[pi].volumeCells } }
             var orig: [(Int32, UInt8)] = []
             let tgActive = job.telegraph != 0 && telegraphs[job.telegraph] != nil
             let journal = world.journal
             if tgActive { world.journal = nil }
-            let b = bodies.makeBody(fromParts: parts, world: world, original: &orig)
+            let b = bodies.makeBody(fromParts: parts, world: world, original: &orig, voxelFilter: voxelFilter)
             world.journal = journal
             if tgActive, var tg = telegraphs[job.telegraph] {
                 tg.original.append(contentsOf: orig)
@@ -648,8 +712,9 @@ final class SimCore {
                 b.omega = rng.unitVector() * 0.15
             }
         }
-        if world.removedSinceLastCheck.count > before { world.removedSinceLastCheck.removeLast(world.removedSinceLastCheck.count - before) }
         world.trackStructuralRemovals = true
+        // P0-2: journal entries from this job are KEPT. The removals carve this body out; the
+        // structural solver re-seeds around them and re-checks what the body used to support.
     }
 
     private func startTelegraph(id: Int, trigger: Int, atRisk: [Int], duration: Float, _ mg: MemberGraph) {
@@ -787,8 +852,11 @@ final class SimCore {
         }
         shake.addImpact(massKg: m * min(1, v / 8), distance: dist)
         sound?.setRumble(min(1, m / 4e5))
-        // collateral: heavy impacts damage what they land on
-        if v > 4 {
+        // collateral: heavy impacts damage what they land on. Small fragments (well under a
+        // carton of voxels) must NOT crater: a 1-2 voxel chip punching a ~1 m sphere per touch
+        // kept the pile permanently re-flooding and re-detaching (infinite churn, nothing ever
+        // settled). Only real chunks dig.
+        if v > 4 && Float(b.voxelTotal) >= 64 {
             let r = min(scene == .city ? 4 : 1.2, 0.1 + pow(m, 0.33) * (scene == .city ? 0.06 : 0.025))
             w.digSphere(center: p, radius: r, damage: min(400, v * pow(m, 0.33) * 0.8), scorch: false, maxVoxels: 20_000)
         }
@@ -805,8 +873,22 @@ final class SimCore {
         out.append(contentsOf: disasters.entities())
         out.append(contentsOf: rebar.entities())
         var parts: [(Float, SimEntity)] = []
-        let src = replay.playing ? replay.playbackBodies() : bodies.bodies.map { ($0.pos, $0.rot, $0.parts, $0.seed) }
-        for (pos, rot, ps, seed) in src {
+        let dbg = debugSupportView
+        let src: [(SIMD3<Float>, Quat, [BodyPart], Float, Int)] = replay.playing
+            ? replay.playbackBodies().map { ($0.0, $0.1, $0.2, $0.3, -1) }
+            : bodies.bodies.map { ($0.pos, $0.rot, $0.parts, $0.seed, $0.id) }
+        for (pos, rot, ps, seed, bodyID) in src {
+            // P0-6 debug view: green = supported, yellow = telegraph tilt, red = floating, blue = sleeping
+            var dbgColor: SIMD3<Float>? = nil
+            var dbgEmissive: Float = 0
+            if dbg, bodyID >= 0 {
+                switch watchdog.state(of: bodies.bodies.first { $0.id == bodyID }!) {
+                case .telegraph: dbgColor = SIMD3(0.9, 0.85, 0.1); dbgEmissive = 0.35
+                case .floating: dbgColor = SIMD3(0.95, 0.15, 0.1); dbgEmissive = 0.6
+                case .sleeping: dbgColor = SIMD3(0.2, 0.45, 0.9); dbgEmissive = 0.15
+                case .supported: dbgColor = SIMD3(0.2, 0.85, 0.25); dbgEmissive = 0.0
+                }
+            }
             for p in ps {
                 let h = p.half
                 let area = max(h.x * h.y, max(h.y * h.z, h.x * h.z))
@@ -816,6 +898,7 @@ final class SimCore {
                 if p.glass { e.metal = 0; e.rough = 0.08 }
                 if p.mat == UInt8(MR_MAT_REBAR) || p.mat == UInt8(MR_MAT_WIN_FRAME) || p.mat == UInt8(MR_MAT_STEEL) { e.metal = 0.7; e.rough = 0.45 }
                 e.emissive = seed
+                if let dc = dbgColor { e.color = dc; e.emissive = dbgEmissive; e.pattern = MR_PAT_PLAIN }
                 parts.append((area, e))
             }
         }

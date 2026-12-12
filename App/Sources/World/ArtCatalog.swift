@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 struct ArtMaterial: Codable {
     let id: Int
@@ -270,6 +272,8 @@ struct ArtCatalog {
         let urls: [URL?] = [
             Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "Art"),
             Bundle.main.url(forResource: name, withExtension: "json"),
+            URL(fileURLWithPath: "App/Resources/Art/\(name).json"),   // headless `swift test` run from the repo root
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/App/Resources/Art/\(name).json"),
             URL(fileURLWithPath: "/workspace/metro-raze-ios/App/Resources/Art/\(name).json"),
             URL(fileURLWithPath: "/workspace/metro-raze-art/v3-spec/\(name).json"),
             URL(fileURLWithPath: "/workspace/metro-raze-art/\(name).json")

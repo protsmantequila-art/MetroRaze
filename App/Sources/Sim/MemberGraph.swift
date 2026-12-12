@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// v3.0 member-graph structural solver for the 10 cm test tower (~400 nodes, 20 Hz, budget <= 0.3 ms).
 ///
@@ -70,6 +72,8 @@ final class MemberGraph {
     let tickHz: Float = 20
     /// Debug slider: extra telegraph delay (s), 0..3.
     var extraDelay: Float = 0
+    /// P0-8: how many consecutive hanging storeys a top-beam cantilever may hold.
+    var maxHangStoreys: Float = 3
     /// Earthquake peak ground acceleration (g) currently applied (0 = none).
     var lateralPGA: Float = 0
     /// Soft-storey factor (storey 1 = 0.6 per spec, others 1.0).
@@ -457,6 +461,8 @@ final class MemberGraph {
         var colD = [Bool](repeating: false, count: 9 * 16)
         var colG = [Bool](repeating: false, count: 9 * 16)
         var coreG = [Bool](repeating: false, count: 9)
+        // P0-8: consecutive storeys hanging from their top beams (cantilever chains)
+        var hangLen = [Float](repeating: 0, count: 9 * 16)
         for L in 1...F {
             var gcount = 0
             for a in 0..<4 { for b in 0..<4 {
@@ -549,15 +555,39 @@ final class MemberGraph {
                 }
                 if colD[k] {
                     members[ci].ratio = C / max(members[ci].capacity * members[ci].integrity, 1e-3)
+                    hangLen[k] = 0
                 } else if colG[k] {
                     // bridged: its storey load goes sideways into the beams of storey L-1 at the base joint
                     jointLoad[((L - 1) * 4 + a) * 4 + b] += C
                     members[ci].ratio = 0.5
+                    hangLen[k] = 0
                 } else {
-                    // hanging from its top-joint beams; unsupported only when nothing holds it
+                    // P0-8: hanging from its top-joint beams. A hanging column cantilevers from the
+                    // beams; its effective load is its own mass PLUS the stacked hanging columns
+                    // above, and a chain longer than maxHangStoreys cannot hold at all. The old
+                    // code always answered ratio 0.3 while any top beam lived -- that is exactly
+                    // how sliced/stair-cut structures stayed frozen mid-air forever.
                     let top = beamsAtJoint(L, a, b).contains { alive($0.0) }
-                    members[ci].unsupported = !top
-                    members[ci].ratio = top ? 0.3 : 10
+                    if top {
+                        var chainLoad = members[ci].ownMass + members[ci].impact
+                        var hang: Float = 1
+                        if L < F {
+                            let up = col(L + 1, a, b)
+                            if alive(up) && !colD[((L + 1) * 4 + a) * 4 + b] && !colG[((L + 1) * 4 + a) * 4 + b] {
+                                chainLoad += members[up].load
+                                hang = hangLen[((L + 1) * 4 + a) * 4 + b] + 1
+                            }
+                        }
+                        hangLen[k] = hang
+                        members[ci].load = max(members[ci].load, chainLoad)
+                        members[ci].unsupported = hang > maxHangStoreys
+                        // cantilever utilisation grows with the stacked load, never sits at 0.3
+                        members[ci].ratio = (chainLoad * 2.0) / max(members[ci].capacity * members[ci].integrity, 1e-3)
+                    } else {
+                        hangLen[k] = 0
+                        members[ci].unsupported = true
+                        members[ci].ratio = 10
+                    }
                 }
             } }
             // core

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 /// 10 cm chain-reaction props from test-tower-8f.json:
 ///  * oil drums cook off each other (probability by distance, stagger 0.1 + 0.06 d s),
